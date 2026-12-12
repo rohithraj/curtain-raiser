@@ -10,14 +10,14 @@ Your personal 2026 Cinema Wrapped across **US** (**AMC Theatres**, **Fandango**,
 ## Make your own in 1 step
 
 1. Open https://rohithraj.github.io/curtain-raiser/ and click **Copy prompt** (or copy the single line from [PROMPT.md](PROMPT.md)).
-2. Paste it into **Gemini**, **ChatGPT**, **Claude**, **Cursor**, or **Antigravity** and approve read-only Gmail access.
-3. Your assistant reads [RUN.md](RUN.md) and outputs your finished, interactive **Curtain Raiser 2026** app directly in place (zero extra copy-paste steps), automatically adapting currency (`$` / `Rs. `), seat layout, and city theatre map for US or India bookings.
+2. Paste it into **Claude**, **ChatGPT**, **Gemini**, **Cursor**, or **Antigravity** and approve read-only Gmail access.
+3. Your assistant reads [RUN.md](RUN.md) and hands you a **1-tap personal link** (`https://rohithraj.github.io/curtain-raiser/view/#...`) that opens the exact official Curtain Raiser 2026 app directly in your browser — automatically adapting currency (`$` / `Rs. `), seat layout, and city theatre map for US or India bookings.
 
-## How it stays fast and pixel-identical
+## How it stays pixel-identical across Claude, ChatGPT, and Gemini
 
-- Consumer chat LLMs (Gemini Canvas, ChatGPT, Claude) emit a tiny ~80-line HTML document containing only your sanitized 2026 ticket data (`window.CURTAIN_RAISER_DATA`) backed by the pinned client-side runtime (`engine/curtain-raiser.css` and `engine/curtain-raiser.js`).
-- Coding agents with CLI access run `python3 build_html.py` to compile a 100% offline standalone single-file HTML with strict `connect-src 'none'` CSP.
-- Zero servers, zero analytics, and zero data leaves your browser or LLM session.
+- **Zero sandbox drift**: Instead of letting Claude Artifacts, ChatGPT Canvas, or Gemini Canvas freehand inconsistent UIs inside CSP-restricted iframes, all three LLMs encode your sanitized 2026 ticket data into the `#` URL fragment of the official hosted viewer (`view/index.html`), backed by the single pinned runtime (`engine/curtain-raiser.css` and `engine/curtain-raiser.js`).
+- **100% private**: URL `#` fragments stay strictly inside your browser and are never transmitted to GitHub or any server.
+- Coding agents with CLI access can also run `python3 build_html.py` to compile a 100% offline standalone single-file HTML with strict `connect-src 'none'` CSP.
 
 ## What is included
 

@@ -69,16 +69,21 @@ def build_engine_assets() -> None:
         "(function () {\n"
         "  'use strict';\n"
         f"  const SHELL_HTML = {markup_json};\n"
+        "  let mounted = false;\n"
         "  function mountCurtainRaiser() {\n"
+        "    if (mounted) return;\n"
         "    if (!window.CURTAIN_RAISER_DATA || !Array.isArray(window.CURTAIN_RAISER_DATA.orders) || !window.CURTAIN_RAISER_DATA.orders.length) {\n"
+        "      if (window.__CURTAIN_RAISER_DEFER_MOUNT) return;\n"
         "      const host = document.getElementById('curtain-raiser-root') || document.body;\n"
-        "      host.innerHTML = '<div style=\"padding:32px;font-family:sans-serif;color:#fff;background:#141414;\">Missing window.CURTAIN_RAISER_DATA.orders</div>';\n"
+        "      host.innerHTML = '<div style=\"padding:32px;font-family:sans-serif;color:#141413;background:#F5F5F2;\">Missing window.CURTAIN_RAISER_DATA.orders</div>';\n"
         "      return;\n"
         "    }\n"
+        "    mounted = true;\n"
         "    const host = document.getElementById('curtain-raiser-root') || document.body;\n"
         "    host.innerHTML = SHELL_HTML;\n"
         f"{engine_script}\n"
         "  }\n"
+        "  window.__mountCurtainRaiser = mountCurtainRaiser;\n"
         "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCurtainRaiser);\n"
         "  else mountCurtainRaiser();\n"
         "})();\n"
@@ -203,6 +208,15 @@ def main() -> None:
             poster_dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(poster_src, poster_dst)
             print(f"Synced {poster_dst}")
+        view_dir = ROOT / "view"
+        if view_dir.exists():
+            view_dst = ROOT / "docs" / "view"
+            view_dst.mkdir(parents=True, exist_ok=True)
+            for vf in ("index.html", "loader.js"):
+                src_f = view_dir / vf
+                if src_f.exists():
+                    shutil.copy2(src_f, view_dst / vf)
+                    print(f"Synced {view_dst / vf}")
     else:
         inp = args.input or (ROOT / "data" / "wrapped_2026.json")
         out = args.out or (ROOT / "dist" / "curtain_raiser_2026.html")
