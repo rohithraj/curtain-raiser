@@ -353,12 +353,15 @@
     <div class="max-w-[1200px] mx-auto px-4 h-full flex items-center justify-between gap-2">
       <button id="navLogo" class="wordmark text-base sm:text-lg cursor-pointer shrink-0">CURTAIN RAISER</button>
 
-      <!-- Desktop Tabs -->
+      <!-- Desktop Tabs (Reel -> Share -> Catalogue -> Seats) -->
       <nav class="hidden sm:flex items-center gap-5">
         <button data-view="reel" class="nav-tab text-sm py-1 cursor-pointer">Reel</button>
+        <button data-view="studio" class="nav-tab nav-tab-share text-sm px-3 py-1.5 rounded-[4px] font-bold cursor-pointer flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          Share
+        </button>
         <button data-view="catalogue" class="nav-tab text-sm py-1 cursor-pointer">Catalogue</button>
         <button data-view="seats" class="nav-tab text-sm py-1 cursor-pointer">Seats</button>
-        <button data-view="studio" class="nav-tab text-sm py-1 cursor-pointer">Poster Studio</button>
       </nav>
 
       <div class="flex items-center gap-2 shrink-0">
@@ -372,23 +375,6 @@
       </div>
     </div>
   </header>
-
-  <!-- PUBLIC DEMO BANNER (Shown automatically when RAW.meta.isPublicDemo is true) -->
-  <div id="demoBanner" class="hidden border-b" style="background: var(--card); border-color: var(--border);">
-    <div class="max-w-[1200px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-      <div class="flex items-center gap-2.5 min-w-0">
-        <span class="px-2 py-0.5 rounded-[4px] bg-[#E50914] text-[10px] font-bold tracking-wider uppercase text-white shrink-0">Live Preview</span>
-        <p id="demoBannerText" class="text-xs sm:text-sm truncate" style="color: var(--ink-secondary);">
-          Make your own 2026 Curtain Raiser in Gemini, ChatGPT, or Claude from your Gmail tickets.
-        </p>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="copyPromptBtn" class="btn-primary px-3.5 py-1.5 text-xs cursor-pointer">Copy prompt</button>
-        <button id="openPromptModalBtn" class="btn-muted px-3 py-1.5 text-xs cursor-pointer">How it works</button>
-        <a id="repoLinkBtn" href="https://github.com/rohithraj/curtain-raiser" target="_blank" rel="noopener noreferrer" class="btn-muted px-3 py-1.5 text-xs hidden sm:inline-flex items-center">GitHub</a>
-      </div>
-    </div>
-  </div>
 
   <!-- MAIN WORKSPACE -->
   <main class="pb-20 sm:pb-10">
@@ -436,11 +422,16 @@
         <div class="hidden md:block w-5 rounded-[4px] sprocket-rail opacity-50"></div>
       </div>
 
-      <!-- Quick Action Strip under 9:16 Reel -->
-      <div class="max-w-[420px] mx-auto mt-4 flex items-center justify-between gap-2 text-xs">
-        <button data-action="set-view" data-view="catalogue" class="btn-muted flex-1 py-2.5 text-center cursor-pointer">Full catalogue</button>
-        <button data-action="set-view" data-view="seats" class="btn-muted flex-1 py-2.5 text-center cursor-pointer">Seat map</button>
-        <button data-action="scroll-cut" class="btn-muted flex-1 py-2.5 text-center cursor-pointer">Edit orders</button>
+      <!-- Make Your Own / Copy Prompt Box (Shown automatically when RAW.meta.isPublicDemo is true) -->
+      <div id="demoBanner" class="hidden max-w-xl mx-auto mt-6 panel p-5 sm:p-6 space-y-4" style="border-top: 3px solid var(--accent);">
+        <div class="space-y-1.5">
+          <h2 class="text-lg sm:text-xl font-bold" style="line-height: 1.25;">Make your own 2026 Curtain Raiser</h2>
+          <p id="demoBannerText" class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-muted);">
+            Copy this prompt and paste it into Gemini, ChatGPT, or Claude to turn your 2026 Gmail movie tickets into your own interactive Cinema Wrapped.
+          </p>
+        </div>
+        <div id="promptPreviewBox" class="w-full rounded-[8px] p-3.5 text-xs sm:text-sm leading-relaxed" style="background: var(--bg-deep); color: var(--ink-secondary); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;"></div>
+        <button id="copyPromptBtn" class="btn-primary w-full py-3 px-5 text-sm cursor-pointer">Copy prompt</button>
       </div>
     </section>
 
@@ -448,6 +439,11 @@
          VIEW 2: CATALOGUE & ANALYTICS (NETFLIX TV FULL-BLEED + RESPONSIVE)
     ================================================================= -->
     <section id="view-catalogue" class="hidden">
+      <!-- Mobile Explore Sub-Switcher -->
+      <div class="sm:hidden border-b px-4 py-2.5 flex items-center gap-2" style="background: var(--bg); border-color: var(--border);">
+        <button data-action="set-view" data-view="catalogue" class="pill-btn active flex-1 text-center">Catalogue</button>
+        <button data-action="set-view" data-view="seats" class="pill-btn flex-1 text-center">Seat Map</button>
+      </div>
       <!-- Full-Bleed Netflix TV Billboard Hero -->
       <div class="relative w-full overflow-hidden bg-black text-white" style="min-height: 380px;">
         <div id="heroImg" class="absolute inset-0 bg-cover bg-center living-poster opacity-65"></div>
@@ -607,7 +603,12 @@
     <!-- ================================================================
          VIEW 3: BOOKMYSHOW-STYLE CINEMA SEATING & SEAT PERSONA
     ================================================================= -->
-    <section id="view-seats" class="max-w-[1100px] mx-auto px-4 sm:px-6 pt-6 pb-10 space-y-5 hidden">
+    <section id="view-seats" class="max-w-[1100px] mx-auto px-4 sm:px-6 pt-4 sm:pt-6 pb-10 space-y-5 hidden">
+      <!-- Mobile Explore Sub-Switcher -->
+      <div class="sm:hidden flex items-center gap-2 pb-1">
+        <button data-action="set-view" data-view="catalogue" class="pill-btn flex-1 text-center">Catalogue</button>
+        <button data-action="set-view" data-view="seats" class="pill-btn active flex-1 text-center">Seat Map</button>
+      </div>
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">BookMyShow Layout</p>
@@ -696,9 +697,9 @@
     </section>
 
     <!-- ================================================================
-         PERSISTENT FOOTER: THE CUTTING ROOM FLOOR (ORDER CURATION)
+         CATALOGUE FOOTER: THE CUTTING ROOM FLOOR (SHOWN ONLY IN CATALOGUE)
     ================================================================= -->
-    <footer id="cuttingRoom" class="border-t mt-6" style="background: var(--bg-deep); border-color: var(--border);">
+    <footer id="cuttingRoom" class="hidden border-t mt-6" style="background: var(--bg-deep); border-color: var(--border);">
       <div class="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-5">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
@@ -732,23 +733,19 @@
     </footer>
   </main>
 
-  <!-- MOBILE BOTTOM TAB BAR (< 640px, 48px touch targets) -->
-  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t grid grid-cols-4" style="background: var(--bg); border-color: var(--border);">
-    <button data-view="reel" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer">
+  <!-- MOBILE 3-TAB BOTTOM BAR (< 640px: Reel · Share [focus] · Explore) -->
+  <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 h-16 border-t grid items-center px-3 gap-2" style="background: var(--bg); border-color: var(--border); grid-template-columns: repeat(3, minmax(0, 1fr));">
+    <button data-view="reel" class="mob-tab flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium cursor-pointer">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><polygon points="10 8 16 12 10 16 10 8" fill="currentColor"/></svg>
       Reel
     </button>
-    <button data-view="catalogue" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-      Catalogue
-    </button>
-    <button data-view="seats" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 10V6a2 2 0 012-2h10a2 2 0 012 2v4"/><path d="M3 10h18v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6z"/><path d="M5 18v2M19 18v2"/></svg>
-      Seats
-    </button>
-    <button data-view="studio" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+    <button data-view="studio" class="mob-tab mob-tab-share flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full text-xs font-bold cursor-pointer" style="background: var(--accent); color: #FFFFFF; box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35);">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
       Share
+    </button>
+    <button data-view="explore" class="mob-tab flex flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium cursor-pointer">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      Explore
     </button>
   </nav>
 
@@ -757,44 +754,6 @@
     <div class="relative w-full max-w-xl rounded-[12px] overflow-hidden max-h-[88vh] overflow-y-auto" style="background: var(--card); border: 1px solid var(--border); box-shadow: 0 12px 36px rgba(0,0,0,0.75);">
       <button id="closeFilmModal" class="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-black/75 text-white border border-white/25 flex items-center justify-center cursor-pointer" aria-label="Close">x</button>
       <div id="filmModalBody"></div>
-    </div>
-  </div>
-
-  <!-- MAKE YOUR OWN / COPY LLM PROMPT MODAL -->
-  <div id="promptModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 sm:p-4">
-    <div class="relative w-full max-w-xl rounded-[12px] overflow-hidden max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4" style="background: var(--card); border: 1px solid var(--border); box-shadow: 0 16px 48px rgba(0,0,0,0.75);">
-      <div class="flex items-start justify-between gap-3">
-        <div>
-          <p class="text-xs font-bold tracking-[0.16em] uppercase" style="color: var(--accent);">Make Your Own</p>
-          <h2 class="text-xl sm:text-2xl font-bold mt-1">Generate your 2026 Curtain Raiser</h2>
-          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-muted);">
-            Copy one prompt, paste it into your LLM, and get your interactive 2026 Curtain Raiser directly. Nothing is uploaded to any server.
-          </p>
-        </div>
-        <button id="closePromptModal" class="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 btn-muted" aria-label="Close">x</button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-        <div class="rounded-[8px] p-3.5 border" style="background: var(--surface); border-color: var(--border);">
-          <div class="font-bold" style="color: var(--accent);">1. Copy the prompt</div>
-          <p class="mt-1" style="color: var(--ink-muted);">One clean line pointing your LLM to RUN.md with all parsing, security, and design rules.</p>
-        </div>
-        <div class="rounded-[8px] p-3.5 border" style="background: var(--surface); border-color: var(--border);">
-          <div class="font-bold" style="color: var(--accent);">2. Paste in Gemini, ChatGPT, or Claude</div>
-          <p class="mt-1" style="color: var(--ink-muted);">Approve read-only Gmail access and your finished interactive Curtain Raiser renders directly there.</p>
-        </div>
-      </div>
-
-      <div class="space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs font-bold">Prompt</span>
-          <div class="flex items-center gap-2">
-            <a id="modalRunMdLink" href="https://github.com/rohithraj/curtain-raiser/blob/main/RUN.md" target="_blank" rel="noopener noreferrer" class="btn-muted px-2.5 py-1 text-xs">Read RUN.md</a>
-            <button id="modalCopyPromptBtn" class="btn-primary px-3 py-1 text-xs cursor-pointer">Copy prompt</button>
-          </div>
-        </div>
-        <textarea id="promptPreviewBox" readonly rows="3" class="w-full rounded-[8px] p-3 text-xs leading-relaxed" style="background: var(--bg-deep); color: var(--ink-secondary); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;"></textarea>
-      </div>
     </div>
   </div>
 
@@ -2414,7 +2373,7 @@
       document.getElementById('reelPrevBtn').disabled = currentReel === 0;
       const nxt = document.getElementById('reelNextBtn');
       if (currentReel === reels.length - 1) {
-        nxt.textContent = 'Poster Studio';
+        nxt.textContent = 'Share poster';
         nxt.dataset.nextMode = 'studio';
       } else {
         nxt.textContent = 'Next reel';
@@ -2939,8 +2898,9 @@
     }
 
     function scrollToCut() {
+      if (activeView !== 'catalogue') setView('catalogue');
       const el = document.getElementById('cuttingRoom');
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth' }));
     }
 
     // =====================================================================
@@ -3019,7 +2979,7 @@
     async function renderPoster(tpl) {
       const seq = ++posterRenderSeq;
       activeTpl = tpl;
-      document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.tpl === tpl));
+      document.querySelectorAll('.pill-btn[data-tpl]').forEach(b => b.classList.toggle('active', b.dataset.tpl === tpl));
 
       const posters = tpl === 'wall' ? await Promise.all(M.films.slice(0, 12).map(f => loadImg(f.poster))) : [];
       const endArt = tpl === 'credits' ? await loadImg(RAW.media && RAW.media.endCreditsArt) : null;
@@ -3187,7 +3147,10 @@
     // =====================================================================
     // NAVIGATION, FILTERS, PUBLIC DEMO PROMPT & BOOTSTRAP
     // =====================================================================
+    let lastExploreView = 'catalogue';
     function setView(v) {
+      if (v === 'explore') v = lastExploreView;
+      if (v === 'catalogue' || v === 'seats') lastExploreView = v;
       activeView = v;
       ['reel', 'catalogue', 'seats', 'studio'].forEach(id => {
         const sec = document.getElementById('view-' + id);
@@ -3195,15 +3158,35 @@
         sec.classList.toggle('hidden', !on);
         sec.classList.toggle('view-enter', on);
       });
+      const cut = document.getElementById('cuttingRoom');
+      if (cut) cut.classList.toggle('hidden', v !== 'catalogue');
+
       document.querySelectorAll('.nav-tab').forEach(b => {
         const on = b.dataset.view === v;
-        b.style.color = on ? 'var(--ink)' : 'var(--ink-muted)';
-        b.style.fontWeight = on ? '700' : '400';
-        b.style.borderBottom = on ? '2px solid var(--accent)' : '2px solid transparent';
+        if (b.classList.contains('nav-tab-share')) {
+          b.style.background = on ? 'var(--accent)' : 'rgba(229, 9, 20, 0.14)';
+          b.style.color = on ? '#FFFFFF' : 'var(--accent)';
+          b.style.border = '1px solid rgba(229, 9, 20, 0.55)';
+          b.style.borderBottom = '1px solid rgba(229, 9, 20, 0.55)';
+        } else {
+          b.style.color = on ? 'var(--ink)' : 'var(--ink-muted)';
+          b.style.fontWeight = on ? '700' : '400';
+          b.style.borderBottom = on ? '2px solid var(--accent)' : '2px solid transparent';
+        }
       });
       document.querySelectorAll('.mob-tab').forEach(b => {
-        const on = b.dataset.view === v;
-        b.style.color = on ? 'var(--accent)' : 'var(--ink-muted)';
+        const tv = b.dataset.view;
+        if (b.classList.contains('mob-tab-share')) {
+          const on = v === 'studio';
+          b.style.background = 'var(--accent)';
+          b.style.color = '#FFFFFF';
+          b.style.opacity = on ? '1' : '0.94';
+          b.style.boxShadow = on ? '0 0 0 2px #FFFFFF, 0 6px 18px rgba(229, 9, 20, 0.45)' : '0 4px 14px rgba(229, 9, 20, 0.35)';
+        } else {
+          const on = (tv === 'explore') ? (v === 'catalogue' || v === 'seats') : (tv === v);
+          b.style.color = on ? 'var(--accent)' : 'var(--ink-muted)';
+          b.style.fontWeight = on ? '700' : '500';
+        }
       });
       if (v !== 'reel') stopAuto();
       renderActiveView();
@@ -3413,26 +3396,18 @@
 
       const promptText = getUniversalPrompt();
       const box = document.getElementById('promptPreviewBox');
-      if (box) box.value = promptText;
-      const repoUrl = (RAW.meta && RAW.meta.repoUrl) || 'https://github.com/rohithraj/curtain-raiser';
-      const repoBtn = document.getElementById('repoLinkBtn');
-      if (repoBtn) repoBtn.href = repoUrl;
-      const runLink = document.getElementById('modalRunMdLink');
-      if (runLink) runLink.href = repoUrl + '/blob/main/RUN.md';
+      if (box) box.textContent = promptText;
 
-      const pMod = document.getElementById('promptModal');
-      const openP = () => { pMod.classList.remove('hidden'); pMod.classList.add('flex'); };
-      const closeP = () => { pMod.classList.add('hidden'); pMod.classList.remove('flex'); };
+      const copyBtn = document.getElementById('copyPromptBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', (e) => copyTextSafe(promptText, e.currentTarget, 'Copy prompt'));
+      }
 
-      document.getElementById('copyPromptBtn').addEventListener('click', (e) => copyTextSafe(promptText, e.currentTarget, 'Copy prompt'));
-      document.getElementById('modalCopyPromptBtn').addEventListener('click', (e) => copyTextSafe(promptText, e.currentTarget, 'Copy prompt'));
-      document.getElementById('openPromptModalBtn').addEventListener('click', openP);
-      document.getElementById('closePromptModal').addEventListener('click', closeP);
-      pMod.addEventListener('click', (e) => { if (e.target.id === 'promptModal') closeP(); });
-
-      // Deep link from shared poster invite: #make opens the 1-step Make Your Own modal automatically
+      // Deep link from shared poster invite: #make scrolls directly to the Copy Prompt box
       if (typeof window !== 'undefined' && window.location && window.location.hash === '#make') {
-        openP();
+        setTimeout(() => {
+          if (banner.scrollIntoView) banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
       }
     }
 
@@ -3536,11 +3511,9 @@
 
       window.addEventListener('keydown', (e) => {
         const mod = document.getElementById('filmModal');
-        const pMod = document.getElementById('promptModal');
-        if (mod.classList.contains('flex') || (pMod && pMod.classList.contains('flex'))) {
+        if (mod && mod.classList.contains('flex')) {
           if (e.key === 'Escape') {
             mod.classList.add('hidden'); mod.classList.remove('flex');
-            if (pMod) { pMod.classList.add('hidden'); pMod.classList.remove('flex'); }
           }
           return;
         }
@@ -3565,7 +3538,7 @@
       document.getElementById('closeFilmModal').addEventListener('click', closeMod);
       document.getElementById('filmModal').addEventListener('click', (e) => { if (e.target.id === 'filmModal') closeMod(); });
 
-      document.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => renderPoster(b.dataset.tpl)));
+      document.querySelectorAll('.pill-btn[data-tpl]').forEach(b => b.addEventListener('click', () => renderPoster(b.dataset.tpl)));
       const sharePosterBtn = document.getElementById('sharePosterBtn');
       if (sharePosterBtn) {
         sharePosterBtn.addEventListener('click', (e) => sharePosterCard(e.currentTarget));
