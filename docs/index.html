@@ -667,7 +667,7 @@
             <svg width="20" height="20" class="shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
             <span>Share poster</span>
           </button>
-          <p id="studioStatus" class="text-xs text-center" style="color: var(--ink-muted); margin-top: 10px;">Shares your 2026 Poster Wall image, preview text, and link</p>
+          <p id="studioStatus" class="text-xs text-center" style="color: var(--ink-muted); margin-top: 10px;">Shares your 2026 Poster Wall image, wrap text, link, and copy prompt</p>
         </div>
       </div>
     </section>
@@ -3105,7 +3105,7 @@
 
       dirtyViews.studio = false;
       const names = { wall: `${yr} Poster Wall`, credits: 'End Credits', seats: 'Seat and Map', ledger: 'Box Office Stub' };
-      document.getElementById('studioStatus').textContent = `Shares your ${names[tpl]} image, preview text, and link`;
+      document.getElementById('studioStatus').textContent = `Shares your ${names[tpl]} image, wrap text, link, and copy prompt`;
     }
 
     // =====================================================================
@@ -3283,15 +3283,50 @@
     function buildPosterShareCaption() {
       const s = M.summary;
       const yr = getYear();
-      const usr = getUserName();
-      return `${usr}'s ${yr} Cinema Wrapped — Curtain Raiser\n${s.uniqueFilms} films · ${s.totalScreenings} screenings · ${s.hours}h ${s.remMins}m in ${getCity()}\nArchetype: ${M.archetypes.winner.title} · Seat: ${M.seatChar.title}`;
+      const city = getCity();
+      const topCinema = (M.cinemas && M.cinemas[0]) ? M.cinemas[0].cinema : '';
+      const pctCenter = M.seatChar && typeof M.seatChar.pctCenter === 'number' ? M.seatChar.pctCenter : 0;
+      const seatSub = pctCenter > 0 ? ` (${pctCenter}% center seats)` : '';
+      const filmWord = s.uniqueFilms === 1 ? 'film' : 'films';
+      const ticketWord = s.totalTickets === 1 ? 'ticket' : 'tickets';
+      const theatreWord = s.distinctCinemas === 1 ? 'theatre' : 'theatres';
+
+      let feeVerdict = '';
+      if (s.netFeeBeat > 0 && s.totalDiscounts > 0) {
+        feeVerdict = `Saved *${fmtIntINR(s.totalDiscounts)}* in offers — actually beat convenience fees by *${fmtIntINR(s.netFeeBeat)}* 😎`;
+      } else if (s.totalFees > 0) {
+        feeVerdict = `Paid *${fmtIntINR(s.totalFees)}* in convenience fees just to book seats 😭`;
+      } else if (M.rewatches && M.rewatches[0]) {
+        feeVerdict = `Went back for *${M.rewatches[0].movieTitle}* ${M.rewatches[0].watchCount}x — zero regrets 🍿`;
+      } else {
+        feeVerdict = `Averaged *${fmtIntINR(s.avgPerTicket)}* a ticket across ${s.distinctCinemas} ${theatreWord} 🎟️`;
+      }
+
+      const lines = [
+        `🎬 *My ${yr} Cinema Wrapped*`,
+        '',
+        `Turns out I spent *${s.hours}h ${s.remMins}m* sitting in dark rooms across ${s.distinctCinemas} ${city} ${theatreWord} this year (${s.uniqueFilms} ${filmWord}, ${s.totalTickets} ${ticketWord}).`,
+        '',
+        `🏆 *Title Won:* ${M.archetypes.winner.title}`,
+        `💺 *Seat DNA:* ${M.seatChar.title}${seatSub}`,
+      ];
+      if (topCinema) lines.push(`🏛️ *Basically Paying Rent At:* ${topCinema}`);
+      lines.push(`💸 *Convenience Fee Verdict:* ${feeVerdict}`);
+      return lines.join('\n');
     }
 
-    function buildPosterShareMessage(tpl) {
-      const yr = getYear();
-      const shareUrl = buildPosterShareUrl(tpl || activeTpl);
-      const createUrl = buildCreateOwnUrl();
-      return `${buildPosterShareCaption()}\n\nView my interactive poster: ${shareUrl}\nMake your own ${yr} Cinema Wrapped in 1 step: ${createUrl}`;
+    function buildPosterShareMessage() {
+      const websiteUrl = getPublicSiteBase();
+      const promptText = getUniversalPrompt();
+      return [
+        buildPosterShareCaption(),
+        '',
+        `Beat my stats 👀 Preview & make yours: ${websiteUrl}`,
+        '',
+        `Or copy & paste this prompt directly into Claude, ChatGPT, or Gemini (with Gmail connected):`,
+        '',
+        promptText,
+      ].join('\n');
     }
 
     function canvasToPngBlob(canvas) {
@@ -3311,8 +3346,8 @@
     async function sharePosterCard(btn) {
       const statusEl = document.getElementById('studioStatus');
       const canvas = document.getElementById('shareCanvas');
-      const shareUrl = buildPosterShareUrl(activeTpl);
-      const fullMessage = buildPosterShareMessage(activeTpl);
+      const websiteUrl = getPublicSiteBase();
+      const fullMessage = buildPosterShareMessage();
       const title = `${getUserName()}'s Curtain Raiser ${getYear()}`;
       const filename = `Curtain-Raiser-${getYear()}-${activeTpl}.png`;
 
@@ -3322,7 +3357,7 @@
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
             await navigator.share({ files: [file], title, text: fullMessage });
-            if (statusEl) statusEl.textContent = 'Shared 9:16 poster image, preview message & Make Your Own link';
+            if (statusEl) statusEl.textContent = 'Shared 9:16 poster image, wrap text, website link & copy prompt';
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
@@ -3332,15 +3367,15 @@
 
       if (navigator && navigator.share) {
         try {
-          await navigator.share({ title, text: fullMessage, url: shareUrl });
-          if (statusEl) statusEl.textContent = 'Shared preview message, poster link & Make Your Own link';
+          await navigator.share({ title, text: fullMessage, url: websiteUrl });
+          if (statusEl) statusEl.textContent = 'Shared wrap text, website link & copy prompt';
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
       }
 
-      // Desktop fallback: download PNG + copy full preview message & website link
+      // Desktop fallback: download PNG + copy full wrap text, website link & copy prompt
       try {
         const a = document.createElement('a');
         a.download = filename;
@@ -3348,8 +3383,8 @@
         a.click();
       } catch (_) {}
       const lblEl = (btn && btn.querySelector) ? (btn.querySelector('span') || btn) : btn;
-      copyTextSafe(fullMessage, lblEl, 'Share poster', 'Poster saved & message copied!');
-      if (statusEl) statusEl.textContent = 'Saved 1080x1920 PNG and copied preview text + website link for WhatsApp/social media';
+      copyTextSafe(fullMessage, lblEl, 'Share poster', 'Poster saved & text copied!');
+      if (statusEl) statusEl.textContent = 'Saved 1080x1920 PNG and copied wrap text, website link & copy prompt for WhatsApp/social media';
     }
 
     function setupDemoControls() {

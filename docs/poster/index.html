@@ -697,19 +697,43 @@
         ctx.fillText('FINAL CUT', 886, 1858);
       }
 
-      const buildShareMsg = () => [
-        `${data.userName}'s ${data.year} Cinema Wrapped — Curtain Raiser`,
-        `${data.summary.uniqueFilms} films · ${data.summary.totalScreenings} screenings · ${data.summary.hours}h ${data.summary.remMins}m in ${data.city}`,
-        `Archetype: ${data.archetype.title} · Seat: ${data.seatChar.title}`,
-        '',
-        `View interactive poster: ${window.location.href}`,
-        `Make your own ${data.year} Cinema Wrapped in 1 step: ${CREATE_URL}`,
-      ].join('\n');
+      const SITE_URL = 'https://rohithraj.github.io/curtain-raiser/';
+      const buildShareMsg = () => {
+        const s = data.summary;
+        const topCinema = (data.cinemas && data.cinemas[0]) ? data.cinemas[0].cinema : '';
+        const pctCenter = data.seatChar && typeof data.seatChar.pctCenter === 'number' ? data.seatChar.pctCenter : 0;
+        const seatSub = pctCenter > 0 ? ` (${pctCenter}% center seats)` : '';
+        const filmWord = s.uniqueFilms === 1 ? 'film' : 'films';
+        const ticketWord = s.totalTickets === 1 ? 'ticket' : 'tickets';
+        const theatreWord = s.distinctCinemas === 1 ? 'theatre' : 'theatres';
+
+        let feeVerdict = '';
+        if (s.netFeeBeat > 0 && s.totalDiscounts > 0) {
+          feeVerdict = `Saved *${fmtInt(s.totalDiscounts)}* in offers — actually beat convenience fees by *${fmtInt(s.netFeeBeat)}* 😎`;
+        } else if (s.totalFees > 0) {
+          feeVerdict = `Paid *${fmtInt(s.totalFees)}* in convenience fees just to book seats 😭`;
+        } else {
+          feeVerdict = `Averaged *${fmtInt(Math.round(s.totalPaid / Math.max(s.totalTickets, 1)))}* a ticket across ${s.distinctCinemas} ${theatreWord} 🎟️`;
+        }
+
+        const lines = [
+          `🎬 *My ${data.year} Cinema Wrapped*`,
+          '',
+          `Turns out I spent *${s.hours}h ${s.remMins}m* sitting in dark rooms across ${s.distinctCinemas} ${data.city} ${theatreWord} this year (${s.uniqueFilms} ${filmWord}, ${s.totalTickets} ${ticketWord}).`,
+          '',
+          `🏆 *Title Won:* ${data.archetype.title}`,
+          `💺 *Seat DNA:* ${data.seatChar.title}${seatSub}`,
+        ];
+        if (topCinema) lines.push(`🏛️ *Basically Paying Rent At:* ${topCinema}`);
+        lines.push(`💸 *Convenience Fee Verdict:* ${feeVerdict}`);
+        lines.push('', `Beat my stats 👀 Preview & make yours: ${SITE_URL}`, '', 'Or copy & paste this prompt directly into Claude, ChatGPT, or Gemini (with Gmail connected):', '', PROMPT_TEXT);
+        return lines.join('\n');
+      };
 
       document.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => render(b.dataset.tpl)));
       document.getElementById('copyLinkBtn').addEventListener('click', (e) => {
-        copyText(buildShareMsg(), e.currentTarget, 'Copy link', 'Message & links copied!');
-        document.getElementById('statusText').textContent = 'Copied preview message, poster link & Make Your Own link';
+        copyText(buildShareMsg(), e.currentTarget, 'Copy link', 'Wrap text & prompt copied!');
+        document.getElementById('statusText').textContent = 'Copied wrap text, website link & copy prompt';
       });
       document.getElementById('copyPromptBtn').addEventListener('click', (e) => {
         copyText(PROMPT_TEXT, e.currentTarget, 'Copy LLM prompt', 'Copied! Paste in your LLM');
@@ -729,7 +753,6 @@
         const btn = e.currentTarget;
         const canvas = document.getElementById('sharedCanvas');
         const fullMsg = buildShareMsg();
-        const url = window.location.href;
         const blob = await new Promise(r => { try { canvas.toBlob(b => r(b || null), 'image/png'); } catch (_) { r(null); } });
         if (blob && typeof File === 'function' && navigator.share) {
           const file = new File([blob], `Curtain-Raiser-${data.year}-${activeTpl}.png`, { type: 'image/png' });
@@ -738,10 +761,10 @@
           }
         }
         if (navigator.share) {
-          try { await navigator.share({ title: document.title, text: fullMsg, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+          try { await navigator.share({ title: document.title, text: fullMsg, url: SITE_URL }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
         }
-        copyText(fullMsg, btn, 'Share poster', 'Message copied!');
-        document.getElementById('statusText').textContent = 'Copied preview message & Make Your Own link — paste in WhatsApp, X, or LinkedIn';
+        copyText(fullMsg, btn, 'Share poster', 'Text copied!');
+        document.getElementById('statusText').textContent = 'Copied wrap text, website link & copy prompt — paste in WhatsApp, X, or LinkedIn';
       });
 
       render(activeTpl).then(async () => {
