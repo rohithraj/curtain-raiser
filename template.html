@@ -402,7 +402,7 @@
         <div class="space-y-1.5">
           <h2 class="text-lg sm:text-xl font-bold" style="line-height: 1.25;">Make your own 2026 Curtain Raiser</h2>
           <p id="demoBannerText" class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-muted);">
-            Copy this prompt and paste it into Gemini, ChatGPT, or Claude to turn your 2026 Gmail movie tickets into your own interactive Cinema Wrapped.
+            Copy this prompt and paste it into Gemini, ChatGPT, or Claude to turn your 2026 Gmail movie tickets (US &amp; India — AMC, Fandango, Regal, Cinemark, Alamo, BookMyShow, District, PVR INOX &amp; more) into your own interactive Cinema Wrapped.
           </p>
         </div>
         <div id="promptPreviewBox" class="w-full rounded-[8px] p-3.5 text-xs sm:text-sm leading-relaxed" style="background: var(--bg-deep); color: var(--ink-secondary); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;"></div>
@@ -586,7 +586,7 @@
       </div>
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">BookMyShow Layout</p>
+          <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">Auditorium Layout</p>
           <h2 class="text-2xl sm:text-3xl font-bold mt-0.5">Your cinema seating</h2>
           <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-muted);">Blocked seats show every chair you booked across 2026. Tap any red seat to inspect the ticket stub.</p>
         </div>
@@ -688,8 +688,7 @@
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <button id="cutAllBtn" class="btn-muted px-3 py-2 text-xs cursor-pointer">Select all</button>
-            <button id="cutBmsBtn" class="btn-muted px-3 py-2 text-xs cursor-pointer">BookMyShow only</button>
-            <button id="cutDistBtn" class="btn-muted px-3 py-2 text-xs cursor-pointer">District only</button>
+            <div id="cutSourceBtns" class="flex flex-wrap items-center gap-2"></div>
             <button id="reloadWrapBtn" class="btn-primary px-4 py-2 text-xs sm:text-sm cursor-pointer">Reload wrap</button>
           </div>
         </div>
@@ -702,7 +701,7 @@
         <div id="cutOrdersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
 
         <div class="pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" style="border-color: var(--border); color: var(--ink-dim);">
-          <span>Scanned 2026 Gmail tickets across BookMyShow, District, PVR INOX, and Cinepolis. Non-movie events excluded.</span>
+          <span id="cutFooterSummary">Scanned 2026 Gmail cinema tickets. Non-movie events excluded.</span>
           <span>Curtain Raiser 2026</span>
         </div>
       </div>
@@ -741,12 +740,18 @@
     const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     function getCurrency() { return (RAW.meta && RAW.meta.currencySymbol) || 'Rs. '; }
+    function isINRCurrency() { return /^(?:rs\.?|inr|₹)/i.test(String(getCurrency()).trim()); }
+    function getNumberLocale() { return isINRCurrency() ? 'en-IN' : 'en-US'; }
     function getUserName() { return (RAW.meta && RAW.meta.userName) || 'Cinephile'; }
     function getCity() { return (RAW.meta && RAW.meta.city) || 'Your City'; }
     function getYear() { return (RAW.meta && RAW.meta.year) || 2026; }
 
-    const fmtINR = (n) => getCurrency() + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-    const fmtIntINR = (n) => getCurrency() + Math.round(Number(n || 0)).toLocaleString('en-IN');
+    const fmtINR = (n) => {
+      const val = Number(n || 0);
+      const frac = (!isINRCurrency() && Math.abs(val % 1) > 0.001) ? 2 : 0;
+      return getCurrency() + val.toLocaleString(getNumberLocale(), { minimumFractionDigits: frac, maximumFractionDigits: 2 });
+    };
+    const fmtIntINR = (n) => getCurrency() + Math.round(Number(n || 0)).toLocaleString(getNumberLocale());
 
     // Strict URL sanitizer: allows only https:// or base64 image data URIs
     function safeImgUrl(url) {
@@ -1182,15 +1187,47 @@
         });
       }
       const labels = Array.isArray(o.seatLabels) ? o.seatLabels : (Array.isArray(o.seats) ? o.seats : []);
-      return labels.slice(0, 30).map(rawLbl => {
+      const parsed = [];
+      labels.slice(0, 30).forEach(rawLbl => {
         const s = String(rawLbl || '').toUpperCase().trim();
-        const m = /([A-Z]{1,2})[- ]?(\d{1,2})/.exec(s);
-        const row = m ? m[1] : 'G';
-        const num = m ? Math.max(1, Math.min(99, parseInt(m[2], 10))) : 7;
+        if (!s || /^(?:GA|GEN(?:ERAL)?(?:\s+ADMISSION)?|UNRESERVED|OPEN)$/.test(s)) return;
+        const rowSeat = /ROW\s*([A-Z]{1,2})\s*[,:-]?\s*(?:SEAT\s*)?(\d{1,2})/.exec(s);
+        const m = rowSeat || /\b([A-Z]{1,2})[- ]?(\d{1,2})\b/.exec(s);
+        if (!m) return;
+        const row = m[1];
+        const num = Math.max(1, Math.min(99, parseInt(m[2], 10)));
         const depth = classifyDepthJS(row, defaultTier);
         const lateral = classifyLatJS(num);
-        return { raw: `${row}${num}`, tier: defaultTier, row, number: num, depth, lateral, isGolden: depth === 'Golden Middle' && lateral === 'Center Sweet Spot' };
+        parsed.push({ raw: `${row}${num}`, tier: defaultTier, row, number: num, depth, lateral, isGolden: depth === 'Golden Middle' && lateral === 'Center Sweet Spot' });
       });
+      return parsed;
+    }
+
+    const SOURCE_LABEL_MAP = {
+      bookmyshow: 'BookMyShow', bms: 'BookMyShow',
+      district: 'District',
+      pvr: 'PVR INOX', inox: 'PVR INOX', pvrinox: 'PVR INOX',
+      cinepolis: 'Cinepolis',
+      amc: 'AMC Theatres', amctheatres: 'AMC Theatres',
+      fandango: 'Fandango',
+      regal: 'Regal', regmovies: 'Regal', regalcinemas: 'Regal',
+      cinemark: 'Cinemark',
+      atom: 'Atom Tickets', atomtickets: 'Atom Tickets',
+      alamo: 'Alamo Drafthouse', drafthouse: 'Alamo Drafthouse', alamodrafthouse: 'Alamo Drafthouse',
+      marcus: 'Marcus Theatres', marcustheatres: 'Marcus Theatres',
+      harkins: 'Harkins',
+      showcase: 'Showcase Cinemas', showcasecinemas: 'Showcase Cinemas',
+      landmark: 'Landmark Theatres', landmarktheatres: 'Landmark Theatres',
+      ipic: 'iPic',
+      angelika: 'Angelika',
+      moviepass: 'MoviePass',
+    };
+    function resolveSourceLabel(src, explicitLabel) {
+      if (explicitLabel && String(explicitLabel).trim()) return String(explicitLabel).trim().slice(0, 32);
+      const key = String(src || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (SOURCE_LABEL_MAP[key]) return SOURCE_LABEL_MAP[key];
+      const cleaned = String(src || 'Cinema').replace(/[_-]+/g, ' ').trim();
+      return cleaned.replace(/\b\w/g, c => c.toUpperCase()).slice(0, 32) || 'Cinema';
     }
 
     // Strict payload validator + PII scrubber + automatic minimal-JSON hydration
@@ -1248,8 +1285,8 @@
         const df = deriveDateFields(o.showDate, yr);
         const tf = deriveTimeFields(o.showTime24 || o.showTimeDisplay);
         const seats = deriveSeatList(o);
-        const src = String(o.source || 'bookmyshow').toLowerCase().slice(0, 24);
-        const srcLbl = String(o.sourceLabel || (src === 'district' ? 'District' : src === 'pvr' ? 'PVR INOX' : src === 'cinepolis' ? 'Cinepolis' : 'BookMyShow')).slice(0, 32);
+        const src = String(o.source || 'cinema').toLowerCase().slice(0, 24);
+        const srcLbl = resolveSourceLabel(src, o.sourceLabel);
 
         let daysSince = o.daysSinceRelease !== null && o.daysSinceRelease !== undefined ? Number(o.daysSinceRelease) : null;
         let relDate = o.releaseDate ? String(o.releaseDate).slice(0, 16) : null;
@@ -1507,11 +1544,12 @@
       {
         id: 'smart_boxoffice',
         title: 'The Smart-Money Cinephile',
-        line: 'Playing BookMyShow and District passes to beat every fee.',
-        bio: 'You know where the pass discounts live and which card waives the markup. You watched across multiple apps and came out ahead of booking fees on the year.',
+        line: 'Playing cinema passes and loyalty perks to beat every fee.',
+        bio: 'You know where the pass discounts live and which card or membership waives the markup. You came out ahead of booking fees on the year.',
         score: (s, m) => {
           const multiApp = Object.keys(m.appCounts).length >= 2 ? 25 : 0;
-          const beatFees = s.netFeeBeat > 300 ? 55 : (s.netFeeBeat > 0 ? 32 : 10);
+          const bigBeat = isINRCurrency() ? 300 : 10;
+          const beatFees = s.netFeeBeat > bigBeat ? 55 : (s.netFeeBeat > 0 ? 32 : 10);
           return multiApp + beatFees;
         }
       }
@@ -1820,52 +1858,68 @@
     }
 
     // =====================================================================
-    // BOOKMYSHOW-STYLE SEAT GRID BUILDER (Used in both Reel 8 & Seats tab!)
+    // DYNAMIC AUDITORIUM SEAT GRID BUILDER (Used in both Reel 8 & Seats tab)
     // =====================================================================
     function buildBmsSeatMapHTML(allSeats, filterScreeningId, compact) {
-      const tiers = [
-        {
-          label: 'PLATINUM / RECLINER',
-          rows: [
-            { key: 'A*', label: 'A', isPlat: true },
-            { key: 'N_RE', label: 'N', isRec: true }
-          ]
-        },
-        {
-          label: 'GOLD',
-          rows: [
-            { key: 'N', label: 'N' },
-            { key: 'F', label: 'F' },
-            { key: 'E', label: 'E' },
-            { key: 'C', label: 'C' }
-          ]
-        },
-        {
-          label: 'CLASSIC',
-          rows: [
-            { key: 'L', label: 'L' },
-            { key: 'H', label: 'H' },
-            { key: 'G', label: 'G' }
-          ]
-        }
+      if (!allSeats || !allSeats.length) {
+        return `<div class="text-center py-6 text-xs" style="color: ${compact ? '#9A9A94' : 'var(--ink-muted)'};">General Admission / unreserved seating</div>`;
+      }
+
+      const rowRank = (r) => {
+        const s = String(r || 'G').toUpperCase();
+        if (s.length === 1) return s.charCodeAt(0) - 64;
+        return 26 + (s.charCodeAt(0) - 64) * 26 + (s.charCodeAt(1) - 64);
+      };
+
+      const PREMIUM_TIERS = new Set(['PLATINUM', 'RECLINER', 'LUXE', 'INSIGNIA', 'ROYAL', 'DOLBY', 'IMAX', 'PREMIUM', 'VIP', 'BALCONY', '4DX', 'XD', 'RPX']);
+      const MID_TIERS = new Set(['GOLD', 'PRIME', 'EXECUTIVE', 'RESERVED', 'CLUB', 'PREFERRED', 'STADIUM']);
+
+      const bucketOf = (tier) => {
+        const t = String(tier || 'CLASSIC').toUpperCase();
+        if (PREMIUM_TIERS.has(t)) return 0;
+        if (MID_TIERS.has(t)) return 1;
+        return 2;
+      };
+
+      const buckets = [
+        { tierNames: new Set(), rowsMap: new Map() },
+        { tierNames: new Set(), rowsMap: new Map() },
+        { tierNames: new Set(), rowsMap: new Map() },
       ];
+
+      // Track max seat number per rowKey so wide auditoriums (e.g. 24-32 seats) map cleanly onto 14 columns
+      const rowMaxNum = new Map();
+      allSeats.forEach(st => {
+        const bIdx = bucketOf(st.tier);
+        const rKey = `${bIdx}_${st.row}`;
+        rowMaxNum.set(rKey, Math.max(rowMaxNum.get(rKey) || 14, st.number || 1));
+      });
 
       const lookup = new Map();
       allSeats.forEach(st => {
-        let rKey = st.row;
-        if (st.tier === 'PLATINUM') rKey = 'A*';
-        else if (st.tier === 'RECLINER') rKey = 'N_RE';
-        else if (st.tier === 'CLASSIC' && st.row === 'N') rKey = 'N';
+        const bIdx = bucketOf(st.tier);
+        const b = buckets[bIdx];
+        b.tierNames.add(String(st.tier || 'CLASSIC').toUpperCase());
+        const rKey = `${bIdx}_${st.row}`;
+        if (!b.rowsMap.has(rKey)) b.rowsMap.set(rKey, { key: rKey, label: st.row, rank: rowRank(st.row) });
 
-        let col = st.number;
-        if (st.row === 'E' && st.number > 16) col = Math.min(14, Math.max(1, Math.round((st.number / 32) * 14)));
-        else col = Math.min(14, Math.max(1, col));
+        const maxN = rowMaxNum.get(rKey) || 14;
+        const col = maxN > 14
+          ? Math.min(14, Math.max(1, Math.round((st.number / maxN) * 14)))
+          : Math.min(14, Math.max(1, st.number));
 
         const ck = `${rKey}-${col}`;
         if (!lookup.has(ck)) lookup.set(ck, []);
         lookup.get(ck).push(st);
       });
       window.__bmsLookup = lookup;
+
+      const tiers = buckets
+        .filter(b => b.rowsMap.size > 0)
+        .map(b => ({
+          label: Array.from(b.tierNames).slice(0, 3).join(' / '),
+          rows: Array.from(b.rowsMap.values()).sort((a, c) => c.rank - a.rank),
+        }));
 
       const sz = compact ? 'w-3 h-3 text-[6px]' : 'w-6 h-6 sm:w-7 sm:h-7 text-[10px]';
       const maxCols = 14;
@@ -2798,6 +2852,40 @@
       btn.disabled = dCnt === 0;
       btn.textContent = dCnt === 0 ? 'Keep at least 1 order' : (pending ? `Reload wrap (${dCnt})` : 'Reload wrap');
 
+      const srcWrap = document.getElementById('cutSourceBtns');
+      if (srcWrap) {
+        const distinctSources = [];
+        const seenSrc = new Set();
+        RAW.orders.forEach(o => {
+          if (!seenSrc.has(o.source)) {
+            seenSrc.add(o.source);
+            distinctSources.push({ src: o.source, label: o.sourceLabel });
+          }
+        });
+        if (distinctSources.length > 1) {
+          srcWrap.innerHTML = distinctSources.slice(0, 4).map(s =>
+            `<button data-cut-src="${esc(s.src)}" class="btn-muted px-3 py-2 text-xs cursor-pointer">${esc(s.label)} only</button>`
+          ).join('');
+          srcWrap.querySelectorAll('[data-cut-src]').forEach(el => {
+            el.addEventListener('click', () => {
+              const target = el.dataset.cutSrc;
+              draftIds = new Set(RAW.orders.filter(o => o.source === target).map(o => o.orderUid));
+              renderCuttingRoom();
+            });
+          });
+        } else {
+          srcWrap.innerHTML = '';
+        }
+      }
+
+      const footerSum = document.getElementById('cutFooterSummary');
+      if (footerSum) {
+        const appNames = (RAW.meta.scannedApps || []).map(a => a.name).filter(Boolean);
+        footerSum.textContent = appNames.length
+          ? `Scanned ${getYear()} Gmail tickets across ${appNames.join(', ')}. Non-movie events excluded.`
+          : `Scanned ${getYear()} Gmail cinema tickets. Non-movie events excluded.`;
+      }
+
       document.getElementById('cutAppsText').innerHTML = RAW.meta.scannedApps.map(a => `
         <span class="px-2 py-0.5 rounded-[4px]" style="background: var(--surface); color: ${a.ordersFound ? 'var(--ink)' : 'var(--ink-dim)'};">${esc(a.name)}: ${a.ordersFound}</span>
       `).join('');
@@ -3543,12 +3631,6 @@
 
       document.getElementById('cutAllBtn').addEventListener('click', () => {
         draftIds = new Set(RAW.orders.map(o => o.orderUid)); renderCuttingRoom();
-      });
-      document.getElementById('cutBmsBtn').addEventListener('click', () => {
-        draftIds = new Set(RAW.orders.filter(o => o.source === 'bookmyshow').map(o => o.orderUid)); renderCuttingRoom();
-      });
-      document.getElementById('cutDistBtn').addEventListener('click', () => {
-        draftIds = new Set(RAW.orders.filter(o => o.source === 'district').map(o => o.orderUid)); renderCuttingRoom();
       });
       document.getElementById('reloadWrapBtn').addEventListener('click', reloadWrap);
 

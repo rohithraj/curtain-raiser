@@ -1,6 +1,7 @@
 """Build unified Curtain Raiser JSON payload from multi-app Gmail ticket dumps.
 
-Supports BookMyShow, District (by Zomato), PVR INOX, and Cinepolis.
+Supports India (BookMyShow, District, PVR INOX, Cinepolis) and US
+(Fandango, AMC Theatres, Regal, Cinemark, Atom Tickets, Alamo Drafthouse).
 All personal paths, usernames, cities, and metadata are passed via CLI flags
 so the script contains zero hardcoded personal data.
 """
@@ -21,6 +22,14 @@ from PIL import Image
 from parsers.bookmyshow import BookMyShowParser
 from parsers.district import DistrictParser
 from parsers.pvr_cinepolis import CinepolisParser, PVRInoxParser
+from parsers.us_cinemas import (
+    AlamoDrafthouseParser,
+    AMCParser,
+    AtomTicketsParser,
+    CinemarkParser,
+    FandangoParser,
+    RegalParser,
+)
 from schema import RawTransaction
 
 ROOT = Path(__file__).resolve().parent
@@ -117,39 +126,46 @@ def build(
     user_name: str = "Cinephile",
     city: str = "Your City",
     year: int = 2026,
-    currency_symbol: str = "Rs. ",
+    currency_symbol: Optional[str] = None,
     bms_path: Optional[Path] = None,
     district_path: Optional[Path] = None,
     pvr_path: Optional[Path] = None,
     cinepolis_path: Optional[Path] = None,
+    fandango_path: Optional[Path] = None,
+    amc_path: Optional[Path] = None,
+    regal_path: Optional[Path] = None,
+    cinemark_path: Optional[Path] = None,
+    atom_path: Optional[Path] = None,
+    alamo_path: Optional[Path] = None,
     metadata_path: Optional[Path] = None,
     coords_path: Optional[Path] = None,
     out_json: Optional[Path] = None,
     scrub_booking_ids: bool = True,
 ) -> Dict[str, Any]:
-    bms_txs: List[RawTransaction] = (
-        BookMyShowParser().parse_messages(bms_path.read_text(encoding="utf-8"), year_filter=year)
-        if bms_path and bms_path.exists()
-        else []
-    )
-    dist_txs: List[RawTransaction] = (
-        DistrictParser().parse_messages(district_path.read_text(encoding="utf-8"), year_filter=year)
-        if district_path and district_path.exists()
-        else []
-    )
-    pvr_txs: List[RawTransaction] = (
-        PVRInoxParser().parse_messages(pvr_path.read_text(encoding="utf-8"), year_filter=year)
-        if pvr_path and pvr_path.exists()
-        else []
-    )
-    cine_txs: List[RawTransaction] = (
-        CinepolisParser().parse_messages(cinepolis_path.read_text(encoding="utf-8"), year_filter=year)
-        if cinepolis_path and cinepolis_path.exists()
-        else []
-    )
+    def _parse(parser_cls, path: Optional[Path]) -> List[RawTransaction]:
+        if path and path.exists():
+            return parser_cls().parse_messages(path.read_text(encoding="utf-8"), year_filter=year)
+        return []
+
+    bms_txs = _parse(BookMyShowParser, bms_path)
+    dist_txs = _parse(DistrictParser, district_path)
+    pvr_txs = _parse(PVRInoxParser, pvr_path)
+    cine_txs = _parse(CinepolisParser, cinepolis_path)
+    fandango_txs = _parse(FandangoParser, fandango_path)
+    amc_txs = _parse(AMCParser, amc_path)
+    regal_txs = _parse(RegalParser, regal_path)
+    cinemark_txs = _parse(CinemarkParser, cinemark_path)
+    atom_txs = _parse(AtomTicketsParser, atom_path)
+    alamo_txs = _parse(AlamoDrafthouseParser, alamo_path)
+
+    india_txs = bms_txs + dist_txs + pvr_txs + cine_txs
+    us_txs = fandango_txs + amc_txs + regal_txs + cinemark_txs + atom_txs + alamo_txs
+
+    if not currency_symbol:
+        currency_symbol = "$" if (us_txs and not india_txs) else "Rs. "
 
     all_txs = sorted(
-        bms_txs + dist_txs + pvr_txs + cine_txs,
+        india_txs + us_txs,
         key=lambda t: (t.show_date, t.show_time, t.booking_datetime or ""),
     )
 
@@ -172,6 +188,12 @@ def build(
         "district": "District",
         "pvr": "PVR INOX",
         "cinepolis": "Cinepolis",
+        "fandango": "Fandango",
+        "amc": "AMC Theatres",
+        "regal": "Regal",
+        "cinemark": "Cinemark",
+        "atom": "Atom Tickets",
+        "alamo": "Alamo Drafthouse",
     }
 
     for idx, tx in enumerate(all_txs, 1):
@@ -286,6 +308,24 @@ def build(
         if sp.exists():
             stills[key] = encode_image_data_uri(sp, (1440, 810), 86)
 
+    scanned_apps: List[Dict[str, Any]] = []
+    if us_txs or any([fandango_path, amc_path, regal_path, cinemark_path, atom_path, alamo_path]):
+        scanned_apps.extend([
+            {"name": "AMC Theatres", "ordersFound": len(amc_txs)},
+            {"name": "Fandango", "ordersFound": len(fandango_txs)},
+            {"name": "Regal", "ordersFound": len(regal_txs)},
+            {"name": "Cinemark", "ordersFound": len(cinemark_txs)},
+            {"name": "Atom Tickets", "ordersFound": len(atom_txs)},
+            {"name": "Alamo Drafthouse", "ordersFound": len(alamo_txs)},
+        ])
+    if india_txs or not scanned_apps or any([bms_path, district_path, pvr_path, cinepolis_path]):
+        scanned_apps.extend([
+            {"name": "BookMyShow", "ordersFound": len(bms_txs)},
+            {"name": "District", "ordersFound": len(dist_txs)},
+            {"name": "PVR INOX", "ordersFound": len(pvr_txs)},
+            {"name": "Cinepolis", "ordersFound": len(cine_txs)},
+        ])
+
     payload = {
         "meta": {
             "appName": "Curtain Raiser",
@@ -294,12 +334,7 @@ def build(
             "city": city,
             "currencySymbol": currency_symbol,
             "isPublicDemo": False,
-            "scannedApps": [
-                {"name": "BookMyShow", "ordersFound": len(bms_txs)},
-                {"name": "District", "ordersFound": len(dist_txs)},
-                {"name": "PVR INOX", "ordersFound": len(pvr_txs)},
-                {"name": "Cinepolis", "ordersFound": len(cine_txs)},
-            ],
+            "scannedApps": scanned_apps,
             "excludedNonMovies": [],
             "generatedAt": datetime.now().strftime("%Y-%m-%d"),
         },
@@ -319,15 +354,21 @@ def build(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Build Curtain Raiser wrapped JSON from Gmail ticket exports.")
+    ap = argparse.ArgumentParser(description="Build Curtain Raiser wrapped JSON from Gmail ticket exports (US & India).")
     ap.add_argument("--user", default="Cinephile", help="Display name on the wrapped")
     ap.add_argument("--city", default="Your City", help="Primary city name")
     ap.add_argument("--year", type=int, default=2026, help="Year filter (default: 2026)")
-    ap.add_argument("--currency", default="Rs. ", help="Currency prefix (default: 'Rs. ')")
+    ap.add_argument("--currency", default=None, help="Currency prefix (auto-detects '$' for US or 'Rs. ' for India)")
     ap.add_argument("--bms", type=Path, default=None, help="Path to BookMyShow Gmail text dump")
     ap.add_argument("--district", type=Path, default=None, help="Path to District Gmail text dump")
     ap.add_argument("--pvr", type=Path, default=None, help="Path to PVR INOX Gmail text dump")
     ap.add_argument("--cinepolis", type=Path, default=None, help="Path to Cinepolis Gmail text dump")
+    ap.add_argument("--fandango", type=Path, default=None, help="Path to Fandango Gmail text dump")
+    ap.add_argument("--amc", type=Path, default=None, help="Path to AMC Theatres / A-List Gmail text dump")
+    ap.add_argument("--regal", type=Path, default=None, help="Path to Regal Cinemas / Unlimited Gmail text dump")
+    ap.add_argument("--cinemark", type=Path, default=None, help="Path to Cinemark / Movie Club Gmail text dump")
+    ap.add_argument("--atom", type=Path, default=None, help="Path to Atom Tickets Gmail text dump")
+    ap.add_argument("--alamo", type=Path, default=None, help="Path to Alamo Drafthouse Gmail text dump")
     ap.add_argument("--meta", type=Path, default=None, help="Path to movie metadata JSON")
     ap.add_argument("--coords", type=Path, default=None, help="Path to cinema GPS coordinates JSON")
     ap.add_argument("--out", type=Path, default=ROOT / "data" / "wrapped_2026.json", help="Output JSON path")
@@ -342,6 +383,12 @@ def main() -> None:
         district_path=args.district,
         pvr_path=args.pvr,
         cinepolis_path=args.cinepolis,
+        fandango_path=args.fandango,
+        amc_path=args.amc,
+        regal_path=args.regal,
+        cinemark_path=args.cinemark,
+        atom_path=args.atom,
+        alamo_path=args.alamo,
         metadata_path=args.meta,
         coords_path=args.coords,
         out_json=args.out,

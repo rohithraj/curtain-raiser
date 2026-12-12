@@ -186,7 +186,7 @@
 
         <div class="cta-panel">
           <h2>Make your own 2026 Curtain Raiser</h2>
-          <p>Turn your BookMyShow, District, PVR INOX &amp; Cinepolis Gmail tickets into a 9:16 cinema reel, theatre map, seat character &amp; poster wall in 1 step. 100% private.</p>
+          <p>Turn your AMC, Fandango, Regal, Cinemark, Alamo, BookMyShow, District &amp; PVR INOX Gmail tickets into a 9:16 cinema reel, theatre map, seat character &amp; poster wall in 1 step. 100% private.</p>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             <button id="copyPromptBtn" class="btn-primary">Copy LLM prompt</button>
             <a href="../" class="btn-muted">Explore interactive demo</a>
@@ -525,7 +525,8 @@
       }
 
       document.getElementById('sharedView').classList.remove('hidden');
-      const fmtInt = (n) => data.currency + Math.round(Number(n || 0)).toLocaleString('en-IN');
+      const numLocale = /^(?:rs\.?|inr|₹)/i.test(String(data.currency || '').trim()) ? 'en-IN' : 'en-US';
+      const fmtInt = (n) => data.currency + Math.round(Number(n || 0)).toLocaleString(numLocale);
       document.title = `${data.userName}'s Curtain Raiser ${data.year} — Shared Poster`;
       document.getElementById('kickerText').textContent = `SHARED ${data.year} CINEMA POSTER`;
       document.getElementById('headlineText').textContent = `${data.userName}'s ${data.year} Curtain Raiser`;

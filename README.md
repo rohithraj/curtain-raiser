@@ -1,6 +1,6 @@
 # Curtain Raiser 2026
 
-Your personal 2026 Cinema Wrapped across **BookMyShow**, **District**, **PVR INOX**, and **Cinepolis**.
+Your personal 2026 Cinema Wrapped across **US** (**AMC Theatres**, **Fandango**, **Regal**, **Cinemark**, **Atom Tickets**, **Alamo Drafthouse**, and regional chains) and **India** (**BookMyShow**, **District**, **PVR INOX**, and **Cinepolis**).
 
 - **Live Preview + Copy Prompt**: https://rohithraj.github.io/curtain-raiser/
 - **LLM Runbook**: [RUN.md](RUN.md)
@@ -11,7 +11,7 @@ Your personal 2026 Cinema Wrapped across **BookMyShow**, **District**, **PVR INO
 
 1. Open https://rohithraj.github.io/curtain-raiser/ and click **Copy prompt** (or copy the single line from [PROMPT.md](PROMPT.md)).
 2. Paste it into **Gemini**, **ChatGPT**, **Claude**, **Cursor**, or **Antigravity** and approve read-only Gmail access.
-3. Your assistant reads [RUN.md](RUN.md) and outputs your finished, interactive **Curtain Raiser 2026** app directly in place (zero extra copy-paste steps).
+3. Your assistant reads [RUN.md](RUN.md) and outputs your finished, interactive **Curtain Raiser 2026** app directly in place (zero extra copy-paste steps), automatically adapting currency (`$` / `Rs. `), seat layout, and city theatre map for US or India bookings.
 
 ## How it stays fast and pixel-identical
 
@@ -22,13 +22,12 @@ Your personal 2026 Cinema Wrapped across **BookMyShow**, **District**, **PVR INO
 ## What is included
 
 - **11-chapter 9:16 vertical movie reel**: Full-bleed HD posters, living motion film clips, 35mm sprocket rails on desktop, and touch-swipe support on mobile.
-- **Interactive city theatre map**: Auto-scales GPS theatre pins and visit circuits for any city.
-- **BookMyShow-style seat layout and character**: Plots every booked chair by tier, row depth, and seat number to classify your seating profile.
+- **Interactive city theatre map**: Auto-scales GPS theatre pins and visit circuits for any US or Indian city.
+- **Auditorium seat layout and character**: Dynamically plots every booked chair by tier, row depth, and seat number to classify your seating profile.
 - **4-tier Premiere Standing**: Prioritizes Premiere Shows, First Day First Show, First Day, and First Weekend screenings.
-- **8 End Credits cinephile archetypes**: Scored across genres, rewatches, seat placement, weekday/weekend habits, and fee savings.
-- **Poster Studio**: Exports 1080x1920 PNG cards defaulting to **2026 Poster Wall**, plus End Credits, Seat and Map, and Box Office Stub.
-- **The Cutting Room Floor**: Uncheck tickets booked for friends or family and reload the entire wrap immediately.
-- **Dark and light themes**: Built with warm neutral tokens and zero third-party scripts.
+- **8 End Credits cinephile archetypes**: Scored across genres, rewatches, seat placement, weekday/weekend habits, and pass/fee savings (including AMC Stubs A-List, Regal Unlimited, Cinemark Movie Club, BookMyShow, and District offers).
+- **Poster Studio**: Exports & shares 1080x1920 PNG cards defaulting to **2026 Poster Wall**, plus End Credits, Seat and Map, and Box Office Stub.
+- **The Cutting Room Floor**: Uncheck tickets booked for friends or family, filter by app, and reload the entire wrap immediately.
 
 ## Local CLI build
 
@@ -36,7 +35,19 @@ Your personal 2026 Cinema Wrapped across **BookMyShow**, **District**, **PVR INO
 # Build public preview (index.html, docs/index.html) and hosted engine/ assets
 python3 build_html.py --demo
 
-# Build a personal offline wrap from your own Gmail exports
+# Build a personal offline US wrap (USD)
+python3 build_wrapped.py \
+  --user "Your Name" \
+  --city "New York" \
+  --year 2026 \
+  --currency "$" \
+  --amc path/to/amc_emails.txt \
+  --fandango path/to/fandango_emails.txt \
+  --alamo path/to/alamo_emails.txt \
+  --meta path/to/movie_metadata.json \
+  --out data/wrapped_2026.json
+
+# Or build a personal offline India wrap (INR)
 python3 build_wrapped.py \
   --user "Your Name" \
   --city "Bengaluru" \

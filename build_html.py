@@ -99,7 +99,7 @@ def _build_social_meta(data: dict, demo_mode: bool) -> dict[str, str]:
     if demo_mode:
         title = f"Curtain Raiser {year} — Your Personal Cinema Wrapped"
         desc = (
-            f"Turn your {year} BookMyShow, District, PVR INOX & Cinepolis tickets into a 9:16 vertical "
+            f"Turn your {year} Gmail movie tickets (AMC, Fandango, Regal, Cinemark, BookMyShow, District & more) into a 9:16 vertical "
             "cinema reel, city theatre map, seat character & HD poster wall. 100% private."
         )
         og_url = f"{site_base}/"
