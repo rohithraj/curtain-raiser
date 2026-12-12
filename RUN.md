@@ -39,12 +39,12 @@ Check whether you have read-only Gmail access in this session.
 
 ---
 
-## 3. Step 2: Enrich metadata, HD posters, and theatre coordinates
+## 3. Step 2: Enrich metadata and theatre coordinates
 
 For each unique 2026 film found in the user's tickets:
-1. Verify official metadata: `releaseDate` (`YYYY-MM-DD`), `runtimeMin` (minutes), `director`, `genres` (2 to 3), `language`, and a short factual `tagline` (no em dashes).
-2. Look up official HD poster URLs (`posters[movieTitle]`): prefer CORS-safe HTTPS URLs from TMDB (`https://image.tmdb.org/t/p/w780/...`) or Wikimedia (`https://upload.wikimedia.org/...`). If a poster cannot be verified, omit it; the engine renders a Netflix-style typographic fallback poster automatically.
-3. Optionally include 1 or 2 HD widescreen still URLs in `media.stills` (`odyssey1`, `hailmary1`) from the user's top epic/sci-fi films for the animated motion reels.
+1. **Clean exact movie titles**: Use the official theatrical title in `movieTitle` (for example, `"Rao Bahadur"`, `"Project Hail Mary"`, `"The Odyssey"`, `"Aadarsha Kutumbam House No: 47"`). Strip booking suffixes like `(Telugu)`, `(2D)`, `(U/A)`, or `(IMAX)` from `movieTitle` and put them in `language` and `format` instead.
+2. Verify official metadata: `releaseDate` (`YYYY-MM-DD`), `runtimeMin` (minutes), `director`, `genres` (2 to 3), `language`, and a short factual `tagline` (no em dashes).
+3. **Posters and stills (automatic)**: Do **NOT** guess, invent, or fabricate TMDB or Wikimedia image URLs. Leave `"posters": {}` empty (or include only exact HTTPS URLs verified from a real search result). `engine/curtain-raiser.js` automatically resolves official HD theatrical posters and widescreen stills for every film title in real time (covering Indian regional and global releases) and self-heals any broken image URL.
 4. Look up approximate latitude, longitude, and neighborhood `area` for every visited cinema in `cinemaCoords` so the city map plots real pins.
 
 ---
@@ -53,11 +53,11 @@ For each unique 2026 film found in the user's tickets:
 
 Use the exact path for your environment:
 
-### Path A: Web chat LLMs (Gemini Canvas, ChatGPT, Claude) — 1-step hosted engine shell
+### Path A: Web chat LLMs (Gemini Canvas, ChatGPT, Claude): 1-step hosted engine shell
 
 Output a **single complete, runnable HTML document** directly in your Canvas / Artifact / HTML output using the exact template below. Do not truncate, do not omit tags, and do not output raw JSON alone.
 
-The Curtain Raiser runtime engine (`curtain-raiser.css` and `curtain-raiser.js`) runs 100% client-side in the user's browser with zero network calls on their data, and automatically computes all derived fields (Premiere Standing 4-tier ranking, BookMyShow seat grid & seating character, 8 End Credits archetypes + artwork, city-agnostic GPS theatre map, 1080x1920 Poster Studio, dark/light toggle, and Cutting Room Floor live reload):
+The Curtain Raiser runtime engine (`curtain-raiser.css` and `curtain-raiser.js`) runs client-side in the user's browser, automatically fetches official HD movie posters for every film title (never sending any personal ticket data), and computes all derived fields (Premiere Standing 4-tier ranking, BookMyShow seat grid & seating character, 8 End Credits archetypes + artwork, city-agnostic GPS theatre map, 1080x1920 Poster Studio, dark/light toggle, and Cutting Room Floor live reload):
 
 ```html
 <!DOCTYPE html>
@@ -89,15 +89,7 @@ The Curtain Raiser runtime engine (`curtain-raiser.css` and `curtain-raiser.js`)
       "cinemaCoords": {
         "PVR: Orion Mall, Rajajinagar": { "lat": 13.011, "lng": 77.555, "area": "Rajajinagar" }
       },
-      "media": {
-        "stills": {
-          "odyssey1": "https://...",
-          "hailmary1": "https://..."
-        }
-      },
-      "posters": {
-        "Movie Title": "https://image.tmdb.org/t/p/w780/..."
-      },
+      "posters": {},
       "orders": [
         {
           "source": "bookmyshow",

@@ -42,12 +42,15 @@ def build_engine_assets() -> None:
     body_markup = body_m.group(1).strip()
     script_body = body_m.group(2).strip()
 
-    # Replace __WRAPPED_DATA__ with window.CURTAIN_RAISER_DATA inside the hosted JS engine
+    # Replace __WRAPPED_DATA__ with window.CURTAIN_RAISER_DATA and enable live HD poster lookup in hosted engine
     assert "let RAW = __WRAPPED_DATA__;" in script_body, "Expected `let RAW = __WRAPPED_DATA__;` in template.html"
-    engine_script = script_body.replace(
-        "let RAW = __WRAPPED_DATA__;",
-        "let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window.CURTAIN_RAISER_DATA : { meta: {}, orders: [] };",
-        1,
+    assert "__LIVE_POSTERS__" in script_body, "Expected `__LIVE_POSTERS__` placeholder in template.html"
+    engine_script = (
+        script_body.replace(
+            "let RAW = __WRAPPED_DATA__;",
+            "let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window.CURTAIN_RAISER_DATA : { meta: {}, orders: [] };",
+            1,
+        ).replace("__LIVE_POSTERS__", "true", 1)
     )
 
     eng_dir = ROOT / "engine"
@@ -59,7 +62,7 @@ def build_engine_assets() -> None:
     # Self-mounting IIFE: injects the exact UI shell into #curtain-raiser-root (or document.body) and boots init()
     markup_json = json.dumps(body_markup, ensure_ascii=False)
     js_wrapper = (
-        "/* Curtain Raiser 2026 Engine - 100% client-side, zero network calls, zero tracking */\n"
+        "/* Curtain Raiser 2026 Engine - client-side renderer with read-only public poster resolution (zero user PII sent) */\n"
         "(function () {\n"
         "  'use strict';\n"
         f"  const SHELL_HTML = {markup_json};\n"
@@ -99,11 +102,13 @@ def compile_html(input_json: Path, output_html: Path, demo_mode: bool = False, k
     assert "__WRAPPED_DATA__" in tpl, "Missing __WRAPPED_DATA__ placeholder in template.html"
     assert "__STATIC_CSS__" in tpl, "Missing __STATIC_CSS__ placeholder in template.html"
     assert "__CSP_CONTENT__" in tpl, "Missing __CSP_CONTENT__ placeholder in template.html"
+    assert "__LIVE_POSTERS__" in tpl, "Missing __LIVE_POSTERS__ placeholder in template.html"
 
     final_html = (
         tpl.replace("__CSP_CONTENT__", CSP_STRICT, 1)
         .replace("__STATIC_CSS__", css, 1)
         .replace("__WRAPPED_DATA__", payload, 1)
+        .replace("__LIVE_POSTERS__", "false", 1)
     )
 
     output_html.parent.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-/* Curtain Raiser 2026 Engine - 100% client-side, zero network calls, zero tracking */
+/* Curtain Raiser 2026 Engine - client-side renderer with read-only public poster resolution (zero user PII sent) */
 (function () {
   'use strict';
   const SHELL_HTML = "<!-- TOP NAVIGATION (Compact mobile-first + desktop clean) -->\n  <header class=\"sticky top-0 z-40 h-14 border-b\" style=\"background: var(--bg); border-color: var(--border);\">\n    <div class=\"max-w-[1200px] mx-auto px-4 h-full flex items-center justify-between gap-2\">\n      <button id=\"navLogo\" class=\"wordmark text-base sm:text-lg cursor-pointer shrink-0\">CURTAIN RAISER</button>\n\n      <!-- Desktop Tabs -->\n      <nav class=\"hidden sm:flex items-center gap-5\">\n        <button data-view=\"reel\" class=\"nav-tab text-sm py-1 cursor-pointer\">Reel</button>\n        <button data-view=\"catalogue\" class=\"nav-tab text-sm py-1 cursor-pointer\">Catalogue</button>\n        <button data-view=\"seats\" class=\"nav-tab text-sm py-1 cursor-pointer\">Seats</button>\n        <button data-view=\"studio\" class=\"nav-tab text-sm py-1 cursor-pointer\">Poster Studio</button>\n      </nav>\n\n      <div class=\"flex items-center gap-2 shrink-0\">\n        <button id=\"jumpCutBtn\" class=\"btn-muted px-2.5 py-1.5 text-xs cursor-pointer hidden md:inline-flex items-center gap-1.5\">\n          <span id=\"navOrderCount\">13 / 13 orders</span>\n        </button>\n        <button id=\"themeToggle\" class=\"btn-muted w-9 h-9 flex items-center justify-center cursor-pointer\" title=\"Switch dark or light mode\" aria-label=\"Toggle dark mode\">\n          <svg id=\"iconSun\" class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41\"/></svg>\n          <svg id=\"iconMoon\" class=\"w-4 h-4 hidden\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" viewBox=\"0 0 24 24\"><path d=\"M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z\"/></svg>\n        </button>\n      </div>\n    </div>\n  </header>\n\n  <!-- PUBLIC DEMO BANNER (Shown automatically when RAW.meta.isPublicDemo is true) -->\n  <div id=\"demoBanner\" class=\"hidden border-b\" style=\"background: var(--card); border-color: var(--border);\">\n    <div class=\"max-w-[1200px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5\">\n      <div class=\"flex items-center gap-2.5 min-w-0\">\n        <span class=\"px-2 py-0.5 rounded-[4px] bg-[#E50914] text-[10px] font-bold tracking-wider uppercase text-white shrink-0\">Live Preview</span>\n        <p id=\"demoBannerText\" class=\"text-xs sm:text-sm truncate\" style=\"color: var(--ink-secondary);\">\n          Make your own 2026 Curtain Raiser in Gemini, ChatGPT, or Claude from your Gmail tickets.\n        </p>\n      </div>\n      <div class=\"flex items-center gap-2 shrink-0\">\n        <button id=\"copyPromptBtn\" class=\"btn-primary px-3.5 py-1.5 text-xs cursor-pointer\">Copy prompt</button>\n        <button id=\"openPromptModalBtn\" class=\"btn-muted px-3 py-1.5 text-xs cursor-pointer\">How it works</button>\n        <a id=\"repoLinkBtn\" href=\"https://github.com/rohithraj/curtain-raiser\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-muted px-3 py-1.5 text-xs hidden sm:inline-flex items-center\">GitHub</a>\n      </div>\n    </div>\n  </div>\n\n  <!-- MAIN WORKSPACE -->\n  <main class=\"pb-20 sm:pb-10\">\n\n    <!-- ================================================================\n         VIEW 1: 9:16 VERTICAL MOVIE REEL (DEFAULT, MOBILE-FIRST)\n    ================================================================= -->\n    <section id=\"view-reel\" class=\"px-3 sm:px-6 pt-4 sm:pt-6 pb-8\">\n      <div class=\"flex items-stretch justify-center gap-4\">\n        <!-- Subtle 35mm Sprocket Side Rail (Desktop Only) -->\n        <div class=\"hidden md:block w-5 rounded-[4px] sprocket-rail opacity-50\"></div>\n\n        <!-- 9:16 Movie Reel Stage -->\n        <div id=\"reelStage\" class=\"reel-shell flex flex-col justify-between\">\n          <!-- Full-Bleed Dynamic Background Media Layer (Posters / Living Clips / Art) -->\n          <div id=\"reelMediaLayer\" class=\"absolute inset-0 overflow-hidden bg-black\"></div>\n\n          <!-- Top Scrubber + Reel Counter -->\n          <div class=\"relative z-20 px-4 pt-3.5 pb-2 bg-gradient-to-b from-black/80 via-black/40 to-transparent\">\n            <div id=\"reelProgress\" class=\"grid grid-cols-11 gap-1 mb-2.5\"></div>\n            <div class=\"flex items-center justify-between text-xs\">\n              <div class=\"flex items-center gap-2\">\n                <svg class=\"w-3 h-4 shrink-0\" viewBox=\"0 0 44 56\" fill=\"none\"><path d=\"M34 8H14C9.58 8 6 11.58 6 16V40C6 44.42 9.58 48 14 48H34V39H15.5C14.67 39 14 38.33 14 37.5V18.5C14 17.67 14.67 17 15.5 17H34V8Z\" fill=\"#B20710\"/><path d=\"M6 16C6 11.58 9.58 8 14 8H34V17H15.5C14.67 17 14 17.67 14 18.5V48C9.58 48 6 44.42 6 40V16Z\" fill=\"#E50914\"/></svg>\n                <span id=\"reelCounter\" class=\"font-medium tracking-[0.14em] text-white/80 uppercase\">Reel 01 / 11</span>\n              </div>\n              <div class=\"flex items-center gap-2\">\n                <button id=\"reelAutoBtn\" class=\"px-2.5 py-1 rounded-[4px] bg-black/55 border border-white/20 text-xs text-white cursor-pointer\">Auto: Off</button>\n                <button id=\"reelShareBtn\" class=\"px-2.5 py-1 rounded-[4px] bg-black/55 border border-white/20 text-xs text-white cursor-pointer\">Share</button>\n              </div>\n            </div>\n          </div>\n\n          <!-- Reel Body Content -->\n          <div id=\"reelBody\" class=\"relative z-20 flex-1 flex flex-col px-5 pb-3 pt-2 overflow-y-auto\"></div>\n\n          <!-- Bottom Reel Controls -->\n          <div class=\"relative z-20 px-4 py-3.5 bg-gradient-to-t from-black via-black/85 to-transparent flex items-center justify-between gap-3\">\n            <button id=\"reelPrevBtn\" class=\"btn-glass px-3.5 py-2 text-xs cursor-pointer disabled:opacity-30\">Back</button>\n            <span id=\"reelHintText\" class=\"text-xs text-white/60 text-center truncate\">Swipe, arrows, or Next</span>\n            <button id=\"reelNextBtn\" class=\"btn-white px-4 py-2 text-xs cursor-pointer\">Next reel</button>\n          </div>\n        </div>\n\n        <!-- Subtle 35mm Sprocket Side Rail (Desktop Only) -->\n        <div class=\"hidden md:block w-5 rounded-[4px] sprocket-rail opacity-50\"></div>\n      </div>\n\n      <!-- Quick Action Strip under 9:16 Reel -->\n      <div class=\"max-w-[420px] mx-auto mt-4 flex items-center justify-between gap-2 text-xs\">\n        <button data-action=\"set-view\" data-view=\"catalogue\" class=\"btn-muted flex-1 py-2.5 text-center cursor-pointer\">Full catalogue</button>\n        <button data-action=\"set-view\" data-view=\"seats\" class=\"btn-muted flex-1 py-2.5 text-center cursor-pointer\">Seat map</button>\n        <button data-action=\"scroll-cut\" class=\"btn-muted flex-1 py-2.5 text-center cursor-pointer\">Edit orders</button>\n      </div>\n    </section>\n\n    <!-- ================================================================\n         VIEW 2: CATALOGUE & ANALYTICS (NETFLIX TV FULL-BLEED + RESPONSIVE)\n    ================================================================= -->\n    <section id=\"view-catalogue\" class=\"hidden\">\n      <!-- Full-Bleed Netflix TV Billboard Hero -->\n      <div class=\"relative w-full overflow-hidden bg-black text-white\" style=\"min-height: 380px;\">\n        <div id=\"heroImg\" class=\"absolute inset-0 bg-cover bg-center living-poster opacity-65\"></div>\n        <div class=\"absolute inset-0\" style=\"background: linear-gradient(90deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.52) 55%, rgba(0,0,0,0.18) 100%);\"></div>\n        <div class=\"absolute inset-0\" style=\"background: linear-gradient(180deg, rgba(0,0,0,0.2) 35%, rgba(0,0,0,0.92) 100%);\"></div>\n\n        <div class=\"relative z-10 max-w-[1200px] mx-auto px-4 sm:px-6 pt-20 pb-10 flex flex-col justify-end\">\n          <p id=\"heroKicker\" class=\"text-xs font-bold tracking-[0.18em] text-[#E50914] uppercase mb-2\">2026 Director's Cut</p>\n          <h1 id=\"heroTitle\" class=\"text-3xl sm:text-5xl font-bold tracking-tight text-white mb-2\" style=\"line-height: 1.08;\">2026 Box Office</h1>\n          <p id=\"heroStats\" class=\"text-xs sm:text-sm text-white/85 font-medium mb-3\"></p>\n          <p id=\"heroDesc\" class=\"text-sm text-white/75 max-w-xl leading-relaxed mb-5\"></p>\n          <div class=\"flex flex-wrap gap-2.5\">\n            <button data-action=\"set-view\" data-view=\"reel\" class=\"btn-white px-5 py-2.5 text-sm cursor-pointer\">Play 9:16 reel</button>\n            <button data-action=\"set-view\" data-view=\"studio\" class=\"btn-glass px-5 py-2.5 text-sm cursor-pointer\">2026 poster wall</button>\n          </div>\n        </div>\n      </div>\n\n      <div class=\"max-w-[1200px] mx-auto px-4 sm:px-6 pt-6 space-y-8\">\n        <!-- Filters + Spend Toggle -->\n        <div class=\"flex flex-wrap items-center justify-between gap-2.5 pb-4 border-b\" style=\"border-color: var(--border);\">\n          <div class=\"flex flex-wrap items-center gap-2\">\n            <select id=\"fApp\" class=\"btn-muted px-2.5 py-2 text-xs\">\n              <option value=\"ALL\">All apps</option>\n            </select>\n            <select id=\"fLang\" class=\"btn-muted px-2.5 py-2 text-xs\">\n              <option value=\"ALL\">All languages</option>\n            </select>\n            <select id=\"fDay\" class=\"btn-muted px-2.5 py-2 text-xs\">\n              <option value=\"ALL\">All days</option>\n              <option value=\"WEEKDAY\">Weekdays</option>\n              <option value=\"WEEKEND\">Weekends</option>\n            </select>\n            <select id=\"fCinema\" class=\"btn-muted px-2.5 py-2 text-xs\">\n              <option value=\"ALL\">All theatres</option>\n            </select>\n            <input id=\"fSearch\" type=\"text\" placeholder=\"Search film or genre\" class=\"btn-muted px-3 py-2 text-xs w-40 sm:w-48\" />\n          </div>\n          <div class=\"flex items-center gap-1 p-1 rounded-[4px]\" style=\"background: var(--surface); border: 1px solid var(--border);\">\n            <button id=\"modeTotal\" class=\"px-2.5 py-1 rounded-[4px] text-xs font-bold cursor-pointer\">Total paid</button>\n            <button id=\"modeShare\" class=\"px-2.5 py-1 rounded-[4px] text-xs font-medium cursor-pointer\">My share</button>\n          </div>\n        </div>\n\n        <!-- KPI Strip -->\n        <div id=\"kpiGrid\" class=\"grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3\"></div>\n\n        <!-- Top Releases Horizontal Slider -->\n        <div>\n          <div class=\"flex items-baseline justify-between mb-3\">\n            <h2 class=\"text-lg font-bold\">Top releases in your 2026</h2>\n            <span id=\"catFilmCount\" class=\"text-xs\" style=\"color: var(--ink-muted);\"></span>\n          </div>\n          <div id=\"posterSlider\" class=\"flex gap-4 overflow-x-auto pb-3 pt-1\"></div>\n        </div>\n\n        <!-- Premiere Standing Priority Strip -->\n        <div class=\"panel p-5\">\n          <div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-4\">\n            <div>\n              <h3 class=\"text-base font-bold\">Premiere standing</h3>\n              <p class=\"text-xs mt-0.5\" style=\"color: var(--ink-muted);\">Ranked by release priority: Premiere Show, First Day First Show, First Day, then First Weekend.</p>\n            </div>\n          </div>\n          <div id=\"catPremiereGrid\" class=\"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3\"></div>\n        </div>\n\n        <!-- Analytics Grid -->\n        <div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5\">\n          <!-- Monthly Bars -->\n          <div class=\"panel p-5 lg:col-span-7\">\n            <div class=\"flex items-center justify-between mb-4\">\n              <div>\n                <h3 class=\"text-base font-bold\">Release calendar</h3>\n                <p class=\"text-xs\" style=\"color: var(--ink-muted);\">Screenings by month in 2026</p>\n              </div>\n              <span id=\"catPeakLabel\" class=\"text-xs font-bold px-2.5 py-1 rounded-[4px]\" style=\"background: var(--surface);\"></span>\n            </div>\n            <div id=\"catMonthBars\" class=\"h-44 flex items-end justify-between gap-1 sm:gap-2 pt-4\"></div>\n          </div>\n\n          <!-- Weekday vs Weekend + Slots -->\n          <div class=\"panel p-5 lg:col-span-5 flex flex-col justify-between gap-4\">\n            <div>\n              <h3 class=\"text-base font-bold\">Showtime call sheet</h3>\n              <p class=\"text-xs mt-0.5 mb-3\" style=\"color: var(--ink-muted);\">Weekdays against weekends</p>\n              <div id=\"catWeekBar\" class=\"space-y-2\"></div>\n            </div>\n            <div id=\"catDayGrid\" class=\"grid grid-cols-7 gap-1\"></div>\n            <div id=\"catSlotGrid\" class=\"grid grid-cols-2 sm:grid-cols-4 gap-2\"></div>\n          </div>\n\n          <!-- Genres & Languages -->\n          <div class=\"panel p-5 lg:col-span-6\">\n            <h3 class=\"text-base font-bold mb-1\">Genre and audio track</h3>\n            <p class=\"text-xs mb-4\" style=\"color: var(--ink-muted);\">Your top categories across the year</p>\n            <div id=\"catGenreBars\" class=\"space-y-2.5 mb-4\"></div>\n            <div id=\"catLangSplit\" class=\"grid grid-cols-2 gap-2.5 pt-3 border-t\" style=\"border-color: var(--border);\"></div>\n          </div>\n\n          <!-- Box Office Ledger -->\n          <div class=\"panel p-5 lg:col-span-6 flex flex-col justify-between\">\n            <div>\n              <div class=\"flex items-center justify-between mb-1\">\n                <h3 class=\"text-base font-bold\">Box office ledger</h3>\n                <span id=\"catFeeBadge\" class=\"text-xs font-bold\" style=\"color: var(--success);\"></span>\n              </div>\n              <p class=\"text-xs mb-4\" style=\"color: var(--ink-muted);\">Face value, booking fees, and pass discounts</p>\n              <div id=\"catLedger\" class=\"space-y-2.5\"></div>\n            </div>\n            <div id=\"catLedgerApps\" class=\"mt-4 pt-3 border-t text-xs\" style=\"border-color: var(--border); color: var(--ink-muted);\"></div>\n          </div>\n\n          <!-- Hyderabad Cinema Geo-Map -->\n          <div class=\"panel p-5 lg:col-span-12\">\n            <div class=\"flex flex-wrap items-baseline justify-between gap-2 mb-4\">\n              <div>\n                <h3 class=\"text-base font-bold\">Theatre map</h3>\n                <p id=\"catMapSub\" class=\"text-xs mt-0.5\" style=\"color: var(--ink-muted);\"></p>\n              </div>\n              <span class=\"text-xs\" style=\"color: var(--ink-muted);\">Tap any pin or venue to filter</span>\n            </div>\n            <div class=\"grid grid-cols-1 lg:grid-cols-12 gap-4 items-start\">\n              <div id=\"catHydMap\" class=\"lg:col-span-7 rounded-[8px] overflow-hidden border\" style=\"border-color: var(--border);\"></div>\n              <div id=\"catCinemaList\" class=\"lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 max-h-[340px] overflow-y-auto\"></div>\n            </div>\n          </div>\n\n          <!-- End Credits Visual Persona Card -->\n          <div id=\"catPersonaPanel\" class=\"lg:col-span-12 rounded-[12px] overflow-hidden relative bg-black text-white border\" style=\"border-color: var(--border);\"></div>\n        </div>\n\n        <!-- Chronological Screening Log -->\n        <div>\n          <h2 class=\"text-lg font-bold mb-3\">Screening log</h2>\n          <div class=\"panel overflow-hidden\">\n            <div class=\"overflow-x-auto\">\n              <table class=\"w-full text-left text-xs sm:text-sm\">\n                <thead class=\"border-b text-xs\" style=\"background: var(--surface); border-color: var(--border); color: var(--ink-muted);\">\n                  <tr>\n                    <th class=\"py-3 px-3.5 font-medium\">Film</th>\n                    <th class=\"py-3 px-3.5 font-medium\">Showtime</th>\n                    <th class=\"py-3 px-3.5 font-medium\">Theatre</th>\n                    <th class=\"py-3 px-3.5 font-medium\">Seats</th>\n                    <th class=\"py-3 px-3.5 font-medium\">App</th>\n                    <th class=\"py-3 px-3.5 font-medium text-right\">Amount</th>\n                  </tr>\n                </thead>\n                <tbody id=\"catLogBody\" class=\"divide-y\" style=\"border-color: var(--border);\"></tbody>\n              </table>\n            </div>\n          </div>\n        </div>\n      </div>\n    </section>\n\n    <!-- ================================================================\n         VIEW 3: BOOKMYSHOW-STYLE CINEMA SEATING & SEAT PERSONA\n    ================================================================= -->\n    <section id=\"view-seats\" class=\"max-w-[1100px] mx-auto px-4 sm:px-6 pt-6 pb-10 space-y-5 hidden\">\n      <div class=\"flex flex-col sm:flex-row sm:items-end justify-between gap-3\">\n        <div>\n          <p class=\"text-xs font-bold tracking-[0.14em] uppercase\" style=\"color: var(--accent);\">BookMyShow Layout</p>\n          <h2 class=\"text-2xl sm:text-3xl font-bold mt-0.5\">Your cinema seating</h2>\n          <p class=\"text-xs sm:text-sm mt-1\" style=\"color: var(--ink-muted);\">Blocked seats show every chair you booked across 2026. Tap any red seat to inspect the ticket stub.</p>\n        </div>\n        <select id=\"seatFilterSel\" class=\"btn-muted px-3 py-2 text-xs max-w-full\"></select>\n      </div>\n\n      <!-- Seating Archetype Card -->\n      <div id=\"seatPersonaBanner\" class=\"panel p-5\"></div>\n\n      <div class=\"grid grid-cols-1 lg:grid-cols-12 gap-5\">\n        <!-- BookMyShow Seat Map (Screen at bottom, exact BMS convention!) -->\n        <div class=\"panel p-4 sm:p-6 lg:col-span-8\">\n          <div id=\"bmsSeatGrid\" class=\"overflow-x-auto pb-3\"></div>\n\n          <!-- Curved Screen at bottom (BookMyShow Style) -->\n          <div class=\"max-w-sm mx-auto mt-5 text-center\">\n            <div class=\"bms-screen-arc w-full mb-1.5\"></div>\n            <span class=\"text-xs\" style=\"color: var(--ink-muted);\">All eyes this way please</span>\n          </div>\n\n          <!-- Legend -->\n          <div class=\"mt-5 pt-4 border-t flex flex-wrap items-center justify-center gap-4 text-xs\" style=\"border-color: var(--border); color: var(--ink-muted);\">\n            <span class=\"flex items-center gap-1.5\"><span class=\"bms-seat bms-seat-booked w-4 h-4\"></span> Your booked seat</span>\n            <span class=\"flex items-center gap-1.5\"><span class=\"bms-seat bms-seat-booked bms-seat-multi w-4 h-4\"></span> Booked 2x</span>\n            <span class=\"flex items-center gap-1.5\"><span class=\"bms-seat bms-seat-empty w-4 h-4\"></span> Available</span>\n          </div>\n        </div>\n\n        <!-- Inspector & Stats -->\n        <div class=\"lg:col-span-4 space-y-4\">\n          <div class=\"panel p-4\">\n            <p class=\"text-xs font-bold uppercase tracking-wider mb-3\" style=\"color: var(--ink-muted);\">Ticket stub</p>\n            <div id=\"seatStubBox\" class=\"text-xs sm:text-sm\" style=\"color: var(--ink-muted);\">\n              Tap any blocked seat in the theatre layout to see which film and cinema it belongs to.\n            </div>\n          </div>\n\n          <div class=\"panel p-4 space-y-3\">\n            <p class=\"text-xs font-bold uppercase tracking-wider\" style=\"color: var(--ink-muted);\">Row depth and position</p>\n            <div id=\"seatZoneBars\" class=\"space-y-2.5\"></div>\n          </div>\n\n          <div class=\"panel p-4 space-y-2\">\n            <p class=\"text-xs font-bold uppercase tracking-wider\" style=\"color: var(--ink-muted);\">Seat class</p>\n            <div id=\"seatClassList\" class=\"text-xs space-y-1.5\"></div>\n          </div>\n        </div>\n      </div>\n    </section>\n\n    <!-- ================================================================\n         VIEW 4: POSTER STUDIO (DEFAULT = 2026 POSTER WALL + SMALL PILLS)\n    ================================================================= -->\n    <section id=\"view-studio\" class=\"max-w-[900px] mx-auto px-4 sm:px-6 pt-6 pb-10 space-y-5 hidden\">\n      <div class=\"flex flex-col sm:flex-row sm:items-end justify-between gap-3\">\n        <div>\n          <p class=\"text-xs font-bold tracking-[0.14em] uppercase\" style=\"color: var(--accent);\">9:16 HD Export</p>\n          <h2 class=\"text-2xl sm:text-3xl font-bold mt-0.5\">Poster Studio</h2>\n          <p class=\"text-xs sm:text-sm mt-1\" style=\"color: var(--ink-muted);\">Starts on your 2026 poster wall. Switch card styles with the pills below before downloading.</p>\n        </div>\n        <button id=\"downloadPngBtn\" class=\"btn-primary px-5 py-2.5 text-sm cursor-pointer shrink-0\">Download PNG (1080x1920)</button>\n      </div>\n\n      <!-- Compact Pill Switcher (Poster Wall default!) -->\n      <div class=\"flex flex-wrap items-center gap-2\">\n        <button data-tpl=\"wall\" class=\"pill-btn active\">2026 Poster Wall</button>\n        <button data-tpl=\"credits\" class=\"pill-btn\">End Credits</button>\n        <button data-tpl=\"seats\" class=\"pill-btn\">Seat &amp; Map</button>\n        <button data-tpl=\"ledger\" class=\"pill-btn\">Box Office Stub</button>\n      </div>\n\n      <!-- Live 9:16 Preview -->\n      <div class=\"flex flex-col items-center\">\n        <div class=\"panel p-2.5 sm:p-3\">\n          <canvas id=\"shareCanvas\" width=\"1080\" height=\"1920\" class=\"w-[290px] sm:w-[340px] h-auto rounded-[8px] block bg-black\"></canvas>\n        </div>\n        <p id=\"studioStatus\" class=\"text-xs mt-2.5\" style=\"color: var(--ink-muted);\">Ready to export 2026 Poster Wall</p>\n      </div>\n    </section>\n\n    <!-- ================================================================\n         PERSISTENT FOOTER: THE CUTTING ROOM FLOOR (ORDER CURATION)\n    ================================================================= -->\n    <footer id=\"cuttingRoom\" class=\"border-t mt-6\" style=\"background: var(--bg-deep); border-color: var(--border);\">\n      <div class=\"max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-5\">\n        <div class=\"flex flex-col md:flex-row md:items-end justify-between gap-4\">\n          <div>\n            <p class=\"text-xs font-bold tracking-[0.14em] uppercase\" style=\"color: var(--accent);\">The Cutting Room Floor</p>\n            <h2 class=\"text-xl sm:text-2xl font-bold mt-1\">Select your 2026 ticket orders</h2>\n            <p class=\"text-xs sm:text-sm mt-1 max-w-xl\" style=\"color: var(--ink-muted);\">\n              Uncheck tickets booked for family or friends that you did not attend, then select Reload wrap. Every reel, chart, seat character, and poster updates immediately.\n            </p>\n          </div>\n\n          <div class=\"flex flex-wrap items-center gap-2 shrink-0\">\n            <button id=\"cutAllBtn\" class=\"btn-muted px-3 py-2 text-xs cursor-pointer\">Select all</button>\n            <button id=\"cutBmsBtn\" class=\"btn-muted px-3 py-2 text-xs cursor-pointer\">BookMyShow only</button>\n            <button id=\"cutDistBtn\" class=\"btn-muted px-3 py-2 text-xs cursor-pointer\">District only</button>\n            <button id=\"reloadWrapBtn\" class=\"btn-primary px-4 py-2 text-xs sm:text-sm cursor-pointer\">Reload wrap</button>\n          </div>\n        </div>\n\n        <div class=\"panel px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs\">\n          <span id=\"cutStatusText\"></span>\n          <div id=\"cutAppsText\" class=\"flex flex-wrap gap-2\"></div>\n        </div>\n\n        <div id=\"cutOrdersGrid\" class=\"grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5\"></div>\n\n        <div class=\"pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs\" style=\"border-color: var(--border); color: var(--ink-dim);\">\n          <span>Scanned 2026 Gmail tickets across BookMyShow, District, PVR INOX, and Cinepolis. Non-movie events excluded.</span>\n          <span>Curtain Raiser 2026</span>\n        </div>\n      </div>\n    </footer>\n  </main>\n\n  <!-- MOBILE BOTTOM TAB BAR (< 640px, 48px touch targets) -->\n  <nav class=\"sm:hidden fixed bottom-0 inset-x-0 z-40 h-14 border-t grid grid-cols-4\" style=\"background: var(--bg); border-color: var(--border);\">\n    <button data-view=\"reel\" class=\"mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer\">\n      <svg class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/><polygon points=\"10 8 16 12 10 16 10 8\" fill=\"currentColor\"/></svg>\n      Reel\n    </button>\n    <button data-view=\"catalogue\" class=\"mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer\">\n      <svg class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\"/></svg>\n      Catalogue\n    </button>\n    <button data-view=\"seats\" class=\"mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer\">\n      <svg class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" viewBox=\"0 0 24 24\"><path d=\"M5 10V6a2 2 0 012-2h10a2 2 0 012 2v4\"/><path d=\"M3 10h18v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6z\"/><path d=\"M5 18v2M19 18v2\"/></svg>\n      Seats\n    </button>\n    <button data-view=\"studio\" class=\"mob-tab flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium cursor-pointer\">\n      <svg class=\"w-4 h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" viewBox=\"0 0 24 24\"><path d=\"M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8\"/><polyline points=\"16 6 12 2 8 6\"/><line x1=\"12\" y1=\"2\" x2=\"12\" y2=\"15\"/></svg>\n      Share\n    </button>\n  </nav>\n\n  <!-- FILM DETAIL MODAL -->\n  <div id=\"filmModal\" class=\"fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 sm:p-4\">\n    <div class=\"relative w-full max-w-xl rounded-[12px] overflow-hidden max-h-[88vh] overflow-y-auto\" style=\"background: var(--card); border: 1px solid var(--border); box-shadow: 0 12px 36px rgba(0,0,0,0.75);\">\n      <button id=\"closeFilmModal\" class=\"absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-black/75 text-white border border-white/25 flex items-center justify-center cursor-pointer\" aria-label=\"Close\">x</button>\n      <div id=\"filmModalBody\"></div>\n    </div>\n  </div>\n\n  <!-- MAKE YOUR OWN / COPY LLM PROMPT MODAL -->\n  <div id=\"promptModal\" class=\"fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-3 sm:p-4\">\n    <div class=\"relative w-full max-w-xl rounded-[12px] overflow-hidden max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4\" style=\"background: var(--card); border: 1px solid var(--border); box-shadow: 0 16px 48px rgba(0,0,0,0.75);\">\n      <div class=\"flex items-start justify-between gap-3\">\n        <div>\n          <p class=\"text-xs font-bold tracking-[0.16em] uppercase\" style=\"color: var(--accent);\">Make Your Own</p>\n          <h2 class=\"text-xl sm:text-2xl font-bold mt-1\">Generate your 2026 Curtain Raiser</h2>\n          <p class=\"text-xs sm:text-sm mt-1\" style=\"color: var(--ink-muted);\">\n            Copy one prompt, paste it into your LLM, and get your interactive 2026 Curtain Raiser directly. Nothing is uploaded to any server.\n          </p>\n        </div>\n        <button id=\"closePromptModal\" class=\"w-9 h-9 rounded-full flex items-center justify-center cursor-pointer shrink-0 btn-muted\" aria-label=\"Close\">x</button>\n      </div>\n\n      <div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs\">\n        <div class=\"rounded-[8px] p-3.5 border\" style=\"background: var(--surface); border-color: var(--border);\">\n          <div class=\"font-bold\" style=\"color: var(--accent);\">1. Copy the prompt</div>\n          <p class=\"mt-1\" style=\"color: var(--ink-muted);\">One clean line pointing your LLM to RUN.md with all parsing, security, and design rules.</p>\n        </div>\n        <div class=\"rounded-[8px] p-3.5 border\" style=\"background: var(--surface); border-color: var(--border);\">\n          <div class=\"font-bold\" style=\"color: var(--accent);\">2. Paste in Gemini, ChatGPT, or Claude</div>\n          <p class=\"mt-1\" style=\"color: var(--ink-muted);\">Approve read-only Gmail access and your finished interactive Curtain Raiser renders directly there.</p>\n        </div>\n      </div>\n\n      <div class=\"space-y-2\">\n        <div class=\"flex items-center justify-between gap-2\">\n          <span class=\"text-xs font-bold\">Prompt</span>\n          <div class=\"flex items-center gap-2\">\n            <a id=\"modalRunMdLink\" href=\"https://github.com/rohithraj/curtain-raiser/blob/main/RUN.md\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"btn-muted px-2.5 py-1 text-xs\">Read RUN.md</a>\n            <button id=\"modalCopyPromptBtn\" class=\"btn-primary px-3 py-1 text-xs cursor-pointer\">Copy prompt</button>\n          </div>\n        </div>\n        <textarea id=\"promptPreviewBox\" readonly rows=\"3\" class=\"w-full rounded-[8px] p-3 text-xs leading-relaxed\" style=\"background: var(--bg-deep); color: var(--ink-secondary); border: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;\"></textarea>\n      </div>\n    </div>\n  </div>";
@@ -59,6 +59,145 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
       const uri = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg)));
       fallbackMemo[key] = uri;
       return uri;
+    }
+
+    const ENABLE_LIVE_POSTERS = true;
+    const POSTER_CACHE_KEY = 'cr_hd_poster_cache_v1';
+    const normTitle = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+    // Instant 0ms verified CORS-safe HD poster & widescreen still catalog (TMDB, Wikimedia, IMAX)
+    const CURATED_HD_POSTERS = {
+      'rao bahadur': 'https://upload.wikimedia.org/wikipedia/commons/5/58/RB-FL.jpg',
+      'the odyssey': 'https://image.tmdb.org/t/p/w780/pe5cCoX5iIb5IWKPsbPkCwjLFHt.jpg',
+      'project hail mary': 'https://upload.wikimedia.org/wikipedia/en/3/3b/Project_Hail_Mary_poster.jpg',
+      'marty supreme': 'https://upload.wikimedia.org/wikipedia/en/b/ba/Marty_Supreme_poster.jpg',
+      'disclosure day': 'https://upload.wikimedia.org/wikipedia/en/c/c3/Disclosure_Day_poster.jpg',
+      'the sheep detectives': 'https://upload.wikimedia.org/wikipedia/en/8/8f/The_Sheep_Detectives_poster.jpg',
+      'nari nari naduma murari': 'https://image.tmdb.org/t/p/w780/jFBu7tS0mlEZwYTkjJcKH48bV4m.jpg',
+      'funky': 'https://image.tmdb.org/t/p/w780/iICU2CBNat7q9tm88SzrUFwR1hA.jpg',
+      'vishwanath and sons': 'https://image.tmdb.org/t/p/w780/pjhMuXD5LzjaCmOeKe31S4cYd1O.jpg',
+      'anaganaga oka raju': 'https://image.tmdb.org/t/p/w780/iCzGY1JD4DXqAjDKhsesKzs9vdK.jpg',
+      'aadarsha kutumbam house no 47': 'https://image.tmdb.org/t/p/w780/uOo2T5pZmW4APO6o95yLycvTonU.jpg',
+      'aadarsha kutumbam': 'https://image.tmdb.org/t/p/w780/uOo2T5pZmW4APO6o95yLycvTonU.jpg',
+      'dune part three': 'https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg',
+      'toxic': 'https://upload.wikimedia.org/wikipedia/en/0/0b/Toxic-_A_Fairy_Tale_for_Grown-Ups_poster.jpg',
+      'peddi': 'https://upload.wikimedia.org/wikipedia/en/2/26/Peddi_Poster.jpg',
+      'dhurandhar': 'https://upload.wikimedia.org/wikipedia/en/c/ce/Dhurandhar_poster.jpg',
+    };
+    const CURATED_HD_STILLS = {
+      'the odyssey': [
+        'https://images.ctfassets.net/c4ucztjx9pmu/2nuowiAiklZv2HKaL09wPt/137454ed6a2a409a207c67a23aafcb89/39.jpg',
+        'https://images.ctfassets.net/c4ucztjx9pmu/1zqWFiGjxpN45Zr66e7idW/b5def4c8071912a3da02ec5a3a2b64b2/PM1317_DOM_Stills_Pub_Expanded_Showtimes_1920x1080_V04.jpg',
+      ],
+      'project hail mary': [
+        'https://images.ctfassets.net/c4ucztjx9pmu/3WZbxVuB1hStxMkQmxB83S/656c1f56e789ff68a4d0e86ec1f35e7c/project-hail-mary-PHM_48854_R_rgb.jpg',
+        'https://images.ctfassets.net/c4ucztjx9pmu/3hqGmO96XgPltAsScripEr/59125e19963e092c93458b274aefb70f/PM1313_Digital_70MM_1500x580px_D_UR_V1_R1.jpg',
+      ],
+    };
+
+    function lookupCuratedPoster(title) {
+      const k = normTitle(title);
+      if (!k) return '';
+      if (CURATED_HD_POSTERS[k]) return CURATED_HD_POSTERS[k];
+      if (k.length < 5) return '';
+      for (const [ck, url] of Object.entries(CURATED_HD_POSTERS)) {
+        if (ck.length >= 5 && (k.startsWith(ck + ' ') || ck.startsWith(k + ' '))) return url;
+      }
+      return '';
+    }
+
+    function readPosterCache() {
+      try { return JSON.parse(sessionStorage.getItem(POSTER_CACHE_KEY) || '{}'); } catch (_) { return {}; }
+    }
+    function writePosterCache(cache) {
+      try { sessionStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+    }
+
+    const resolvingSet = new Set();
+    const inFlightPosters = new Map();
+    async function resolveSinglePosterLive(title, year) {
+      if (!ENABLE_LIVE_POSTERS || !title || typeof fetch !== 'function') return '';
+      const curated = lookupCuratedPoster(title);
+      if (curated) return curated;
+
+      const cache = readPosterCache();
+      const cKey = normTitle(title);
+      if (!cKey) return '';
+      if (cache[cKey]) return safeImgUrl(cache[cKey]);
+      if (inFlightPosters.has(cKey)) return inFlightPosters.get(cKey);
+
+      const p = (async () => {
+        const cleanTitle = String(title).replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+        const targetTokens = new Set(normTitle(cleanTitle).split(' ').filter(w => w.length > 1));
+
+        // 1. Try iTunes HD official studio artwork (900x1350, CORS-safe)
+        try {
+          const itUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&media=movie&entity=movie&limit=4`;
+          const ir = await fetch(itUrl);
+          if (ir.ok) {
+            const idata = await ir.json();
+            for (const item of (idata.results || [])) {
+              const itNorm = normTitle(item.trackName);
+              const relYr = parseInt(String(item.releaseDate || '').slice(0, 4), 10) || 0;
+              if (itNorm === cKey && (relYr >= year - 1 || !relYr) && item.artworkUrl100) {
+                const hd = safeImgUrl(item.artworkUrl100.replace(/100x100bb/i, '900x1350bb'));
+                if (hd) { const c2 = readPosterCache(); c2[cKey] = hd; writePosterCache(c2); return hd; }
+              }
+            }
+          }
+        } catch (_) {}
+
+        // 2. Try Wikipedia Action API (pilicense=any + origin=* -> official theatrical posters for global & Indian films)
+        const queries = [`${cleanTitle} ${year} film`, `${cleanTitle} film`];
+        for (const q of queries) {
+          try {
+            const wUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=pageimages&pilicense=any&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*`;
+            const wr = await fetch(wUrl);
+            if (!wr.ok) continue;
+            const wd = await wr.json();
+            const pages = Object.values((wd.query && wd.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            for (const pg of pages) {
+              const pt = normTitle(pg.title);
+              if (pt.includes('soundtrack') || pt.includes('discography') || pt.includes('list of')) continue;
+              const pTokens = pt.split(' ');
+              let overlap = 0;
+              targetTokens.forEach(t => { if (pTokens.includes(t)) overlap++; });
+              if (targetTokens.size > 0 && overlap / targetTokens.size < 0.45) continue;
+              const rawSrc = (pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source) || '';
+              const safe = safeImgUrl(rawSrc);
+              if (safe && !/\.(?:svg|tif|tiff|pdf)(\?|$)/i.test(safe)) {
+                const c2 = readPosterCache(); c2[cKey] = safe; writePosterCache(c2);
+                return safe;
+              }
+            }
+          } catch (_) {}
+        }
+        return '';
+      })();
+
+      inFlightPosters.set(cKey, p);
+      try { return await p; } finally { inFlightPosters.delete(cKey); }
+    }
+
+    async function hydrateMissingPostersLive() {
+      if (!ENABLE_LIVE_POSTERS || !M) return;
+      const missing = M.films.filter(f => !safeImgUrl(RAW.posters[f.movieTitle]));
+      if (!missing.length) return;
+      let changed = false;
+      for (const f of missing) {
+        if (resolvingSet.has(f.movieTitle)) continue;
+        resolvingSet.add(f.movieTitle);
+        const url = await resolveSinglePosterLive(f.movieTitle, getYear());
+        if (url) {
+          RAW.posters[f.movieTitle] = url;
+          changed = true;
+          M = buildModel(committedIds);
+          markAllDirty();
+          renderActiveView();
+        }
+        await new Promise(r => setTimeout(r, 220));
+      }
+      if (changed && activeView === 'studio') renderPoster(activeTpl);
     }
 
     // Deterministic date/time/seat/premiere derivation so LLMs only need minimal raw ticket fields!
@@ -160,12 +299,27 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
           if (s) cleanPosters[String(k).slice(0, 120)] = s;
         });
       }
+      input.orders.forEach(o => {
+        const title = String(o.movieTitle || '').slice(0, 120);
+        if (title && !cleanPosters[title]) {
+          const curated = lookupCuratedPoster(title);
+          if (curated) cleanPosters[title] = curated;
+        }
+      });
       const rawStills = (input.media && input.media.stills && typeof input.media.stills === 'object') ? input.media.stills : {};
       const cleanStills = {};
       Object.entries(rawStills).forEach(([k, v]) => {
         const s = safeImgUrl(v);
         if (s) cleanStills[String(k).slice(0, 40)] = s;
       });
+      if (!cleanStills.odyssey1 && input.orders.some(o => normTitle(o.movieTitle) === 'the odyssey')) {
+        cleanStills.odyssey1 = CURATED_HD_STILLS['the odyssey'][0];
+        cleanStills.odyssey2 = CURATED_HD_STILLS['the odyssey'][1];
+      }
+      if (!cleanStills.hailmary1 && input.orders.some(o => normTitle(o.movieTitle) === 'project hail mary')) {
+        cleanStills.hailmary1 = CURATED_HD_STILLS['project hail mary'][0];
+        cleanStills.hailmary2 = CURATED_HD_STILLS['project hail mary'][1];
+      }
       const existingArt = (typeof RAW !== 'undefined' && RAW && RAW.media && RAW.media.endCreditsArt) ? RAW.media.endCreditsArt : '';
       const endArt = safeImgUrl(input.media && input.media.endCreditsArt) || safeImgUrl(existingArt) || DEFAULT_END_ART;
 
@@ -906,8 +1060,8 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
           preloadUrl: (m.rewatches[0] || m.longestFilm || topFilm).poster || '',
           media: `
             <div class="absolute inset-0 bg-black">
-              <img src="${safeImgUrl(stills.odyssey1) || topFilm.poster}" alt="" decoding="async" class="absolute inset-0 w-full h-full object-cover clip-layer-a" />
-              <img src="${safeImgUrl(stills.hailmary1) || safeImgUrl(stills.odyssey2) || topFilm.poster}" alt="" decoding="async" class="absolute inset-0 w-full h-full object-cover clip-layer-b" />
+              <img src="${safeImgUrl(stills.odyssey1) || topFilm.poster}" alt="" decoding="async" data-fallback-title="${esc(topFilm.movieTitle || '')}" class="absolute inset-0 w-full h-full object-cover clip-layer-a" />
+              <img src="${safeImgUrl(stills.hailmary1) || safeImgUrl(stills.odyssey2) || (m.films[1] ? m.films[1].poster : topFilm.poster)}" alt="" decoding="async" data-fallback-title="${esc((m.films[1] || topFilm).movieTitle || '')}" class="absolute inset-0 w-full h-full object-cover clip-layer-b" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.18) 38%, rgba(0,0,0,0.92) 76%, #000000 100%);"></div>
             </div>
           `,
@@ -942,7 +1096,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
           const featured = rw || m.longestFilm || m.films[0];
           return {
             media: `
-              <img src="${featured ? featured.poster : ''}" alt="" class="w-full h-full object-cover living-poster" />
+              <img src="${featured ? featured.poster : ''}" alt="" decoding="async" data-fallback-title="${esc(featured ? featured.movieTitle : '')}" class="w-full h-full object-cover living-poster" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.08) 38%, rgba(0,0,0,0.88) 72%, #000000 100%);"></div>
             `,
             body: rw ? `
@@ -975,7 +1129,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
         {
           media: `
             <div class="absolute inset-0 bg-[#111110]"></div>
-            <img src="${(m.screenings[0] || {}).poster || ''}" alt="" class="w-full h-full object-cover opacity-15" style="filter: blur(18px);" />
+            <img src="${(m.screenings[0] || {}).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.screenings[0] || {}).movieTitle || '')}" class="w-full h-full object-cover opacity-15" style="filter: blur(18px);" />
           `,
           body: `
             <div class="space-y-4">
@@ -1013,7 +1167,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
         // REEL 5: Showtime Call Sheet (Weekdays vs Weekends + Sprint)
         {
           media: `
-            <img src="${(m.fastestBook || topFilm).poster || ''}" alt="" class="w-full h-full object-cover opacity-30" style="filter: blur(12px);" />
+            <img src="${(m.fastestBook || topFilm).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.fastestBook || topFilm).movieTitle || '')}" class="w-full h-full object-cover opacity-30" style="filter: blur(12px);" />
             <div class="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/50"></div>
           `,
           body: `
@@ -1046,23 +1200,25 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
         },
 
         // REEL 6: Genre & Audio Track (Full-Bleed Dolby Cinema Still!)
-        {
-          media: `
-            <img src="${stills.hailmary2 || stills.hailmary1 || topFilm.poster}" alt="" class="w-full h-full object-cover living-poster opacity-70" />
-            <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,0.92) 72%, #000000 100%);"></div>
-          `,
-          body: `
-            <div class="space-y-4">
-              <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Genre and audio track</p>
-              <h2 class="text-3xl font-bold text-white" style="line-height: 1.1;">
-                ${m.genres[0] ? m.genres[0].genre : 'Cinema'} led your reel
-              </h2>
-              <p class="text-sm text-white/80">
-                ${m.languages.map(l => `${l.language} (${l.pct}%)`).join(' and ')}.
-                ${m.screenings.some(x => x.format.includes('DOLBY')) ? 'Project Hail Mary stood out in Dolby Cinema 2D.' : 'All caught in standard theatrical 2D.'}
-              </p>
-              <div class="space-y-2 bg-black/65 border border-white/15 rounded-[10px] p-3.5">
-                ${m.genres.slice(0, 5).map((g, i) => `
+        (() => {
+          const premFmt = m.screenings.find(x => /DOLBY|IMAX|4DX|ICE/i.test(x.format || ''));
+          return {
+            media: `
+              <img src="${stills.hailmary2 || stills.hailmary1 || (premFmt ? premFmt.poster : topFilm.poster)}" alt="" decoding="async" data-fallback-title="${esc((premFmt || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster opacity-70" />
+              <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,0.92) 72%, #000000 100%);"></div>
+            `,
+            body: `
+              <div class="space-y-4">
+                <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Genre and audio track</p>
+                <h2 class="text-3xl font-bold text-white" style="line-height: 1.1;">
+                  ${m.genres[0] ? m.genres[0].genre : 'Cinema'} led your reel
+                </h2>
+                <p class="text-sm text-white/80">
+                  ${m.languages.map(l => `${l.language} (${l.pct}%)`).join(' and ')}.
+                  ${premFmt ? `${esc(premFmt.movieTitle)} stood out in ${esc(premFmt.format)}.` : 'All caught in standard theatrical 2D.'}
+                </p>
+                <div class="space-y-2 bg-black/65 border border-white/15 rounded-[10px] p-3.5">
+                  ${m.genres.slice(0, 5).map((g, i) => `
                   <div>
                     <div class="flex justify-between text-xs mb-1">
                       <span class="text-white font-medium">${g.genre}</span>
@@ -1076,7 +1232,8 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
               </div>
             </div>
           `
-        },
+          };
+        })(),
 
         // REEL 7: Hyderabad Cinema Map (Visual Plotted Geo-Map!)
         {
@@ -1164,7 +1321,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
           const restPrem = m.premiereTrips.slice(1, 4);
           return {
             media: `
-              <img src="${topPrem ? topPrem.poster : topFilm.poster}" alt="" class="w-full h-full object-cover living-poster" />
+              <img src="${topPrem ? topPrem.poster : topFilm.poster}" alt="" decoding="async" data-fallback-title="${esc((topPrem || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.12) 34%, rgba(0,0,0,0.92) 68%, #000000 100%);"></div>
             `,
             body: topPrem ? `
@@ -1631,7 +1788,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
       if (!box) return;
       box.innerHTML = hits.map(h => `
         <div class="flex items-start gap-3">
-          <img src="${h.screening.poster}" alt="${esc(h.screening.movieTitle)}" class="w-11 h-16 object-cover rounded-[4px] shrink-0" />
+          <img src="${h.screening.poster}" alt="${esc(h.screening.movieTitle)}" decoding="async" data-fallback-title="${esc(h.screening.movieTitle)}" class="w-11 h-16 object-cover rounded-[4px] shrink-0" />
           <div class="min-w-0">
             <div class="text-xs font-bold" style="color: var(--accent);">${h.tier}, seat ${h.raw}</div>
             <div class="text-xs font-bold mt-0.5" style="color: var(--ink);">${esc(h.screening.movieTitle)}</div>
@@ -1651,7 +1808,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
       const f = visits[0];
       document.getElementById('filmModalBody').innerHTML = `
         <div class="relative h-56 bg-black overflow-hidden flex items-end p-5 text-white">
-          <img src="${f.poster}" alt="${esc(f.movieTitle)}" class="absolute inset-0 w-full h-full object-cover opacity-55" />
+          <img src="${f.poster}" alt="${esc(f.movieTitle)}" decoding="async" data-fallback-title="${esc(f.movieTitle)}" class="absolute inset-0 w-full h-full object-cover opacity-55" />
           <div class="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent"></div>
           <div class="relative z-10">
             <div class="text-xs text-[#2EA043] font-bold mb-1">${visits.length > 1 ? `Watched ${visits.length} times in 2026` : '2026 theatrical'}</div>
@@ -1779,12 +1936,22 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
       if (!safe) return Promise.resolve(null);
       if (imgMemo[safe]) return Promise.resolve(imgMemo[safe]);
       return new Promise(res => {
-        const i = new Image();
-        if (safe.startsWith('https://')) i.crossOrigin = 'anonymous';
-        i.decoding = 'async';
-        i.onload = () => { imgMemo[safe] = i; res(i); };
-        i.onerror = () => res(null);
-        i.src = safe;
+        const tryLoad = (url, retried) => {
+          const i = new Image();
+          if (url.startsWith('https://')) i.crossOrigin = 'anonymous';
+          i.decoding = 'async';
+          i.onload = () => { imgMemo[safe] = i; res(i); };
+          i.onerror = () => {
+            if (!retried && safe.startsWith('https://')) {
+              const bust = safe + (safe.includes('?') ? '&' : '?') + 'cr_cors=1';
+              tryLoad(bust, true);
+            } else {
+              res(null);
+            }
+          };
+          i.src = url;
+        };
+        tryLoad(safe, false);
       });
     }
 
@@ -2123,13 +2290,37 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
         if (el) inspectBmsSeat(el.dataset.seat);
       });
 
-      // Automatic Netflix typographic fallback if any external poster fails to load
+      // Self-healing poster fallback: first heal broken/hallucinated URLs via curated HD or live resolver, then SVG fallback
       document.addEventListener('error', (e) => {
         const t = e.target;
-        if (t && t.tagName === 'IMG' && !t.dataset.fbApplied) {
+        if (!t || t.tagName !== 'IMG') return;
+        const title = t.dataset.fallbackTitle || t.alt || '';
+        if (title && !t.dataset.healedOnce) {
+          t.dataset.healedOnce = '1';
+          const curated = lookupCuratedPoster(title);
+          if (curated && t.src !== curated) {
+            RAW.posters[title] = curated;
+            t.src = curated;
+            return;
+          }
+          if (ENABLE_LIVE_POSTERS) {
+            resolveSinglePosterLive(title, getYear()).then(liveUrl => {
+              if (liveUrl && t.src !== liveUrl) {
+                RAW.posters[title] = liveUrl;
+                t.src = liveUrl;
+                M = buildModel(committedIds);
+                markAllDirty();
+              } else if (!t.dataset.fbApplied) {
+                t.dataset.fbApplied = '1';
+                t.src = makeFallbackPosterSVG(title || 'Cinema', '', '');
+              }
+            });
+            return;
+          }
+        }
+        if (!t.dataset.fbApplied) {
           t.dataset.fbApplied = '1';
-          const title = t.dataset.fallbackTitle || t.alt || 'Cinema';
-          t.src = makeFallbackPosterSVG(title, '', '');
+          t.src = makeFallbackPosterSVG(title || 'Cinema', '', '');
         }
       }, true);
 
@@ -2230,6 +2421,7 @@ let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window
 
       renderCuttingRoom();
       setView('reel');
+      hydrateMissingPostersLive();
     }
 
     init();

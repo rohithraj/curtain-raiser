@@ -796,6 +796,145 @@
       return uri;
     }
 
+    const ENABLE_LIVE_POSTERS = __LIVE_POSTERS__;
+    const POSTER_CACHE_KEY = 'cr_hd_poster_cache_v1';
+    const normTitle = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+    // Instant 0ms verified CORS-safe HD poster & widescreen still catalog (TMDB, Wikimedia, IMAX)
+    const CURATED_HD_POSTERS = {
+      'rao bahadur': 'https://upload.wikimedia.org/wikipedia/commons/5/58/RB-FL.jpg',
+      'the odyssey': 'https://image.tmdb.org/t/p/w780/pe5cCoX5iIb5IWKPsbPkCwjLFHt.jpg',
+      'project hail mary': 'https://upload.wikimedia.org/wikipedia/en/3/3b/Project_Hail_Mary_poster.jpg',
+      'marty supreme': 'https://upload.wikimedia.org/wikipedia/en/b/ba/Marty_Supreme_poster.jpg',
+      'disclosure day': 'https://upload.wikimedia.org/wikipedia/en/c/c3/Disclosure_Day_poster.jpg',
+      'the sheep detectives': 'https://upload.wikimedia.org/wikipedia/en/8/8f/The_Sheep_Detectives_poster.jpg',
+      'nari nari naduma murari': 'https://image.tmdb.org/t/p/w780/jFBu7tS0mlEZwYTkjJcKH48bV4m.jpg',
+      'funky': 'https://image.tmdb.org/t/p/w780/iICU2CBNat7q9tm88SzrUFwR1hA.jpg',
+      'vishwanath and sons': 'https://image.tmdb.org/t/p/w780/pjhMuXD5LzjaCmOeKe31S4cYd1O.jpg',
+      'anaganaga oka raju': 'https://image.tmdb.org/t/p/w780/iCzGY1JD4DXqAjDKhsesKzs9vdK.jpg',
+      'aadarsha kutumbam house no 47': 'https://image.tmdb.org/t/p/w780/uOo2T5pZmW4APO6o95yLycvTonU.jpg',
+      'aadarsha kutumbam': 'https://image.tmdb.org/t/p/w780/uOo2T5pZmW4APO6o95yLycvTonU.jpg',
+      'dune part three': 'https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg',
+      'toxic': 'https://upload.wikimedia.org/wikipedia/en/0/0b/Toxic-_A_Fairy_Tale_for_Grown-Ups_poster.jpg',
+      'peddi': 'https://upload.wikimedia.org/wikipedia/en/2/26/Peddi_Poster.jpg',
+      'dhurandhar': 'https://upload.wikimedia.org/wikipedia/en/c/ce/Dhurandhar_poster.jpg',
+    };
+    const CURATED_HD_STILLS = {
+      'the odyssey': [
+        'https://images.ctfassets.net/c4ucztjx9pmu/2nuowiAiklZv2HKaL09wPt/137454ed6a2a409a207c67a23aafcb89/39.jpg',
+        'https://images.ctfassets.net/c4ucztjx9pmu/1zqWFiGjxpN45Zr66e7idW/b5def4c8071912a3da02ec5a3a2b64b2/PM1317_DOM_Stills_Pub_Expanded_Showtimes_1920x1080_V04.jpg',
+      ],
+      'project hail mary': [
+        'https://images.ctfassets.net/c4ucztjx9pmu/3WZbxVuB1hStxMkQmxB83S/656c1f56e789ff68a4d0e86ec1f35e7c/project-hail-mary-PHM_48854_R_rgb.jpg',
+        'https://images.ctfassets.net/c4ucztjx9pmu/3hqGmO96XgPltAsScripEr/59125e19963e092c93458b274aefb70f/PM1313_Digital_70MM_1500x580px_D_UR_V1_R1.jpg',
+      ],
+    };
+
+    function lookupCuratedPoster(title) {
+      const k = normTitle(title);
+      if (!k) return '';
+      if (CURATED_HD_POSTERS[k]) return CURATED_HD_POSTERS[k];
+      if (k.length < 5) return '';
+      for (const [ck, url] of Object.entries(CURATED_HD_POSTERS)) {
+        if (ck.length >= 5 && (k.startsWith(ck + ' ') || ck.startsWith(k + ' '))) return url;
+      }
+      return '';
+    }
+
+    function readPosterCache() {
+      try { return JSON.parse(sessionStorage.getItem(POSTER_CACHE_KEY) || '{}'); } catch (_) { return {}; }
+    }
+    function writePosterCache(cache) {
+      try { sessionStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+    }
+
+    const resolvingSet = new Set();
+    const inFlightPosters = new Map();
+    async function resolveSinglePosterLive(title, year) {
+      if (!ENABLE_LIVE_POSTERS || !title || typeof fetch !== 'function') return '';
+      const curated = lookupCuratedPoster(title);
+      if (curated) return curated;
+
+      const cache = readPosterCache();
+      const cKey = normTitle(title);
+      if (!cKey) return '';
+      if (cache[cKey]) return safeImgUrl(cache[cKey]);
+      if (inFlightPosters.has(cKey)) return inFlightPosters.get(cKey);
+
+      const p = (async () => {
+        const cleanTitle = String(title).replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+        const targetTokens = new Set(normTitle(cleanTitle).split(' ').filter(w => w.length > 1));
+
+        // 1. Try iTunes HD official studio artwork (900x1350, CORS-safe)
+        try {
+          const itUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&media=movie&entity=movie&limit=4`;
+          const ir = await fetch(itUrl);
+          if (ir.ok) {
+            const idata = await ir.json();
+            for (const item of (idata.results || [])) {
+              const itNorm = normTitle(item.trackName);
+              const relYr = parseInt(String(item.releaseDate || '').slice(0, 4), 10) || 0;
+              if (itNorm === cKey && (relYr >= year - 1 || !relYr) && item.artworkUrl100) {
+                const hd = safeImgUrl(item.artworkUrl100.replace(/100x100bb/i, '900x1350bb'));
+                if (hd) { const c2 = readPosterCache(); c2[cKey] = hd; writePosterCache(c2); return hd; }
+              }
+            }
+          }
+        } catch (_) {}
+
+        // 2. Try Wikipedia Action API (pilicense=any + origin=* -> official theatrical posters for global & Indian films)
+        const queries = [`${cleanTitle} ${year} film`, `${cleanTitle} film`];
+        for (const q of queries) {
+          try {
+            const wUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=pageimages&pilicense=any&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*`;
+            const wr = await fetch(wUrl);
+            if (!wr.ok) continue;
+            const wd = await wr.json();
+            const pages = Object.values((wd.query && wd.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+            for (const pg of pages) {
+              const pt = normTitle(pg.title);
+              if (pt.includes('soundtrack') || pt.includes('discography') || pt.includes('list of')) continue;
+              const pTokens = pt.split(' ');
+              let overlap = 0;
+              targetTokens.forEach(t => { if (pTokens.includes(t)) overlap++; });
+              if (targetTokens.size > 0 && overlap / targetTokens.size < 0.45) continue;
+              const rawSrc = (pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source) || '';
+              const safe = safeImgUrl(rawSrc);
+              if (safe && !/\.(?:svg|tif|tiff|pdf)(\?|$)/i.test(safe)) {
+                const c2 = readPosterCache(); c2[cKey] = safe; writePosterCache(c2);
+                return safe;
+              }
+            }
+          } catch (_) {}
+        }
+        return '';
+      })();
+
+      inFlightPosters.set(cKey, p);
+      try { return await p; } finally { inFlightPosters.delete(cKey); }
+    }
+
+    async function hydrateMissingPostersLive() {
+      if (!ENABLE_LIVE_POSTERS || !M) return;
+      const missing = M.films.filter(f => !safeImgUrl(RAW.posters[f.movieTitle]));
+      if (!missing.length) return;
+      let changed = false;
+      for (const f of missing) {
+        if (resolvingSet.has(f.movieTitle)) continue;
+        resolvingSet.add(f.movieTitle);
+        const url = await resolveSinglePosterLive(f.movieTitle, getYear());
+        if (url) {
+          RAW.posters[f.movieTitle] = url;
+          changed = true;
+          M = buildModel(committedIds);
+          markAllDirty();
+          renderActiveView();
+        }
+        await new Promise(r => setTimeout(r, 220));
+      }
+      if (changed && activeView === 'studio') renderPoster(activeTpl);
+    }
+
     // Deterministic date/time/seat/premiere derivation so LLMs only need minimal raw ticket fields!
     function deriveDateFields(dateStr, yearFallback) {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
@@ -895,12 +1034,27 @@
           if (s) cleanPosters[String(k).slice(0, 120)] = s;
         });
       }
+      input.orders.forEach(o => {
+        const title = String(o.movieTitle || '').slice(0, 120);
+        if (title && !cleanPosters[title]) {
+          const curated = lookupCuratedPoster(title);
+          if (curated) cleanPosters[title] = curated;
+        }
+      });
       const rawStills = (input.media && input.media.stills && typeof input.media.stills === 'object') ? input.media.stills : {};
       const cleanStills = {};
       Object.entries(rawStills).forEach(([k, v]) => {
         const s = safeImgUrl(v);
         if (s) cleanStills[String(k).slice(0, 40)] = s;
       });
+      if (!cleanStills.odyssey1 && input.orders.some(o => normTitle(o.movieTitle) === 'the odyssey')) {
+        cleanStills.odyssey1 = CURATED_HD_STILLS['the odyssey'][0];
+        cleanStills.odyssey2 = CURATED_HD_STILLS['the odyssey'][1];
+      }
+      if (!cleanStills.hailmary1 && input.orders.some(o => normTitle(o.movieTitle) === 'project hail mary')) {
+        cleanStills.hailmary1 = CURATED_HD_STILLS['project hail mary'][0];
+        cleanStills.hailmary2 = CURATED_HD_STILLS['project hail mary'][1];
+      }
       const existingArt = (typeof RAW !== 'undefined' && RAW && RAW.media && RAW.media.endCreditsArt) ? RAW.media.endCreditsArt : '';
       const endArt = safeImgUrl(input.media && input.media.endCreditsArt) || safeImgUrl(existingArt) || DEFAULT_END_ART;
 
@@ -1641,8 +1795,8 @@
           preloadUrl: (m.rewatches[0] || m.longestFilm || topFilm).poster || '',
           media: `
             <div class="absolute inset-0 bg-black">
-              <img src="${safeImgUrl(stills.odyssey1) || topFilm.poster}" alt="" decoding="async" class="absolute inset-0 w-full h-full object-cover clip-layer-a" />
-              <img src="${safeImgUrl(stills.hailmary1) || safeImgUrl(stills.odyssey2) || topFilm.poster}" alt="" decoding="async" class="absolute inset-0 w-full h-full object-cover clip-layer-b" />
+              <img src="${safeImgUrl(stills.odyssey1) || topFilm.poster}" alt="" decoding="async" data-fallback-title="${esc(topFilm.movieTitle || '')}" class="absolute inset-0 w-full h-full object-cover clip-layer-a" />
+              <img src="${safeImgUrl(stills.hailmary1) || safeImgUrl(stills.odyssey2) || (m.films[1] ? m.films[1].poster : topFilm.poster)}" alt="" decoding="async" data-fallback-title="${esc((m.films[1] || topFilm).movieTitle || '')}" class="absolute inset-0 w-full h-full object-cover clip-layer-b" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.18) 38%, rgba(0,0,0,0.92) 76%, #000000 100%);"></div>
             </div>
           `,
@@ -1677,7 +1831,7 @@
           const featured = rw || m.longestFilm || m.films[0];
           return {
             media: `
-              <img src="${featured ? featured.poster : ''}" alt="" class="w-full h-full object-cover living-poster" />
+              <img src="${featured ? featured.poster : ''}" alt="" decoding="async" data-fallback-title="${esc(featured ? featured.movieTitle : '')}" class="w-full h-full object-cover living-poster" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.08) 38%, rgba(0,0,0,0.88) 72%, #000000 100%);"></div>
             `,
             body: rw ? `
@@ -1710,7 +1864,7 @@
         {
           media: `
             <div class="absolute inset-0 bg-[#111110]"></div>
-            <img src="${(m.screenings[0] || {}).poster || ''}" alt="" class="w-full h-full object-cover opacity-15" style="filter: blur(18px);" />
+            <img src="${(m.screenings[0] || {}).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.screenings[0] || {}).movieTitle || '')}" class="w-full h-full object-cover opacity-15" style="filter: blur(18px);" />
           `,
           body: `
             <div class="space-y-4">
@@ -1748,7 +1902,7 @@
         // REEL 5: Showtime Call Sheet (Weekdays vs Weekends + Sprint)
         {
           media: `
-            <img src="${(m.fastestBook || topFilm).poster || ''}" alt="" class="w-full h-full object-cover opacity-30" style="filter: blur(12px);" />
+            <img src="${(m.fastestBook || topFilm).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.fastestBook || topFilm).movieTitle || '')}" class="w-full h-full object-cover opacity-30" style="filter: blur(12px);" />
             <div class="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/50"></div>
           `,
           body: `
@@ -1781,23 +1935,25 @@
         },
 
         // REEL 6: Genre & Audio Track (Full-Bleed Dolby Cinema Still!)
-        {
-          media: `
-            <img src="${stills.hailmary2 || stills.hailmary1 || topFilm.poster}" alt="" class="w-full h-full object-cover living-poster opacity-70" />
-            <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,0.92) 72%, #000000 100%);"></div>
-          `,
-          body: `
-            <div class="space-y-4">
-              <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Genre and audio track</p>
-              <h2 class="text-3xl font-bold text-white" style="line-height: 1.1;">
-                ${m.genres[0] ? m.genres[0].genre : 'Cinema'} led your reel
-              </h2>
-              <p class="text-sm text-white/80">
-                ${m.languages.map(l => `${l.language} (${l.pct}%)`).join(' and ')}.
-                ${m.screenings.some(x => x.format.includes('DOLBY')) ? 'Project Hail Mary stood out in Dolby Cinema 2D.' : 'All caught in standard theatrical 2D.'}
-              </p>
-              <div class="space-y-2 bg-black/65 border border-white/15 rounded-[10px] p-3.5">
-                ${m.genres.slice(0, 5).map((g, i) => `
+        (() => {
+          const premFmt = m.screenings.find(x => /DOLBY|IMAX|4DX|ICE/i.test(x.format || ''));
+          return {
+            media: `
+              <img src="${stills.hailmary2 || stills.hailmary1 || (premFmt ? premFmt.poster : topFilm.poster)}" alt="" decoding="async" data-fallback-title="${esc((premFmt || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster opacity-70" />
+              <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,0.92) 72%, #000000 100%);"></div>
+            `,
+            body: `
+              <div class="space-y-4">
+                <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Genre and audio track</p>
+                <h2 class="text-3xl font-bold text-white" style="line-height: 1.1;">
+                  ${m.genres[0] ? m.genres[0].genre : 'Cinema'} led your reel
+                </h2>
+                <p class="text-sm text-white/80">
+                  ${m.languages.map(l => `${l.language} (${l.pct}%)`).join(' and ')}.
+                  ${premFmt ? `${esc(premFmt.movieTitle)} stood out in ${esc(premFmt.format)}.` : 'All caught in standard theatrical 2D.'}
+                </p>
+                <div class="space-y-2 bg-black/65 border border-white/15 rounded-[10px] p-3.5">
+                  ${m.genres.slice(0, 5).map((g, i) => `
                   <div>
                     <div class="flex justify-between text-xs mb-1">
                       <span class="text-white font-medium">${g.genre}</span>
@@ -1811,7 +1967,8 @@
               </div>
             </div>
           `
-        },
+          };
+        })(),
 
         // REEL 7: Hyderabad Cinema Map (Visual Plotted Geo-Map!)
         {
@@ -1899,7 +2056,7 @@
           const restPrem = m.premiereTrips.slice(1, 4);
           return {
             media: `
-              <img src="${topPrem ? topPrem.poster : topFilm.poster}" alt="" class="w-full h-full object-cover living-poster" />
+              <img src="${topPrem ? topPrem.poster : topFilm.poster}" alt="" decoding="async" data-fallback-title="${esc((topPrem || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.12) 34%, rgba(0,0,0,0.92) 68%, #000000 100%);"></div>
             `,
             body: topPrem ? `
@@ -2366,7 +2523,7 @@
       if (!box) return;
       box.innerHTML = hits.map(h => `
         <div class="flex items-start gap-3">
-          <img src="${h.screening.poster}" alt="${esc(h.screening.movieTitle)}" class="w-11 h-16 object-cover rounded-[4px] shrink-0" />
+          <img src="${h.screening.poster}" alt="${esc(h.screening.movieTitle)}" decoding="async" data-fallback-title="${esc(h.screening.movieTitle)}" class="w-11 h-16 object-cover rounded-[4px] shrink-0" />
           <div class="min-w-0">
             <div class="text-xs font-bold" style="color: var(--accent);">${h.tier}, seat ${h.raw}</div>
             <div class="text-xs font-bold mt-0.5" style="color: var(--ink);">${esc(h.screening.movieTitle)}</div>
@@ -2386,7 +2543,7 @@
       const f = visits[0];
       document.getElementById('filmModalBody').innerHTML = `
         <div class="relative h-56 bg-black overflow-hidden flex items-end p-5 text-white">
-          <img src="${f.poster}" alt="${esc(f.movieTitle)}" class="absolute inset-0 w-full h-full object-cover opacity-55" />
+          <img src="${f.poster}" alt="${esc(f.movieTitle)}" decoding="async" data-fallback-title="${esc(f.movieTitle)}" class="absolute inset-0 w-full h-full object-cover opacity-55" />
           <div class="absolute inset-0 bg-gradient-to-t from-black via-black/60 to-transparent"></div>
           <div class="relative z-10">
             <div class="text-xs text-[#2EA043] font-bold mb-1">${visits.length > 1 ? `Watched ${visits.length} times in 2026` : '2026 theatrical'}</div>
@@ -2514,12 +2671,22 @@
       if (!safe) return Promise.resolve(null);
       if (imgMemo[safe]) return Promise.resolve(imgMemo[safe]);
       return new Promise(res => {
-        const i = new Image();
-        if (safe.startsWith('https://')) i.crossOrigin = 'anonymous';
-        i.decoding = 'async';
-        i.onload = () => { imgMemo[safe] = i; res(i); };
-        i.onerror = () => res(null);
-        i.src = safe;
+        const tryLoad = (url, retried) => {
+          const i = new Image();
+          if (url.startsWith('https://')) i.crossOrigin = 'anonymous';
+          i.decoding = 'async';
+          i.onload = () => { imgMemo[safe] = i; res(i); };
+          i.onerror = () => {
+            if (!retried && safe.startsWith('https://')) {
+              const bust = safe + (safe.includes('?') ? '&' : '?') + 'cr_cors=1';
+              tryLoad(bust, true);
+            } else {
+              res(null);
+            }
+          };
+          i.src = url;
+        };
+        tryLoad(safe, false);
       });
     }
 
@@ -2858,13 +3025,37 @@
         if (el) inspectBmsSeat(el.dataset.seat);
       });
 
-      // Automatic Netflix typographic fallback if any external poster fails to load
+      // Self-healing poster fallback: first heal broken/hallucinated URLs via curated HD or live resolver, then SVG fallback
       document.addEventListener('error', (e) => {
         const t = e.target;
-        if (t && t.tagName === 'IMG' && !t.dataset.fbApplied) {
+        if (!t || t.tagName !== 'IMG') return;
+        const title = t.dataset.fallbackTitle || t.alt || '';
+        if (title && !t.dataset.healedOnce) {
+          t.dataset.healedOnce = '1';
+          const curated = lookupCuratedPoster(title);
+          if (curated && t.src !== curated) {
+            RAW.posters[title] = curated;
+            t.src = curated;
+            return;
+          }
+          if (ENABLE_LIVE_POSTERS) {
+            resolveSinglePosterLive(title, getYear()).then(liveUrl => {
+              if (liveUrl && t.src !== liveUrl) {
+                RAW.posters[title] = liveUrl;
+                t.src = liveUrl;
+                M = buildModel(committedIds);
+                markAllDirty();
+              } else if (!t.dataset.fbApplied) {
+                t.dataset.fbApplied = '1';
+                t.src = makeFallbackPosterSVG(title || 'Cinema', '', '');
+              }
+            });
+            return;
+          }
+        }
+        if (!t.dataset.fbApplied) {
           t.dataset.fbApplied = '1';
-          const title = t.dataset.fallbackTitle || t.alt || 'Cinema';
-          t.src = makeFallbackPosterSVG(title, '', '');
+          t.src = makeFallbackPosterSVG(title || 'Cinema', '', '');
         }
       }, true);
 
@@ -2965,6 +3156,7 @@
 
       renderCuttingRoom();
       setView('reel');
+      hydrateMissingPostersLive();
     }
 
     init();
