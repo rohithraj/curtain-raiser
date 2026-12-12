@@ -167,6 +167,7 @@
       color: #FFFFFF;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.12);
+      contain: layout style paint;
     }
 
     /* Subtle 35mm Sprocket Rails flanking 9:16 Reel on desktop */
@@ -182,46 +183,74 @@
       );
     }
 
-    /* Letterboxd-style Living Motion Film Loops (GPU transform/opacity only) */
+    /* Letterboxd-style Living Motion Film Loops & Smooth View Transitions (GPU transform/opacity only) */
     @keyframes kenBurnsSlow {
-      0% { transform: scale(1.02) translate3d(0%, 0%, 0); }
-      50% { transform: scale(1.12) translate3d(-2%, -1.5%, 0); }
-      100% { transform: scale(1.02) translate3d(0%, 0%, 0); }
+      0% { transform: scale(1.015) translate3d(0%, 0%, 0); }
+      50% { transform: scale(1.085) translate3d(-1.5%, -1%, 0); }
+      100% { transform: scale(1.015) translate3d(0%, 0%, 0); }
     }
     @keyframes clipCrossfadeA {
-      0%, 42% { opacity: 1; transform: scale(1.03) translate3d(0%, 0%, 0); }
-      50%, 92% { opacity: 0; transform: scale(1.11) translate3d(-2%, 0%, 0); }
-      100% { opacity: 1; transform: scale(1.03) translate3d(0%, 0%, 0); }
+      0%, 42% { opacity: 1; transform: scale(1.02) translate3d(0%, 0%, 0); }
+      50%, 92% { opacity: 0; transform: scale(1.08) translate3d(-1.5%, 0%, 0); }
+      100% { opacity: 1; transform: scale(1.02) translate3d(0%, 0%, 0); }
     }
     @keyframes clipCrossfadeB {
-      0%, 42% { opacity: 0; transform: scale(1.10) translate3d(2%, 0%, 0); }
-      50%, 92% { opacity: 1; transform: scale(1.03) translate3d(0%, 0%, 0); }
-      100% { opacity: 0; transform: scale(1.10) translate3d(2%, 0%, 0); }
+      0%, 42% { opacity: 0; transform: scale(1.08) translate3d(1.5%, 0%, 0); }
+      50%, 92% { opacity: 1; transform: scale(1.02) translate3d(0%, 0%, 0); }
+      100% { opacity: 0; transform: scale(1.08) translate3d(1.5%, 0%, 0); }
+    }
+    @keyframes reelMediaIn {
+      from { opacity: 0.2; }
+      to { opacity: 1; }
+    }
+    @keyframes reelBodyIn {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes viewFadeIn {
+      from { opacity: 0; transform: translate3d(0, 6px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
     }
 
     .living-poster {
-      animation: kenBurnsSlow 14s ease-in-out infinite;
+      animation: kenBurnsSlow 18s ease-in-out infinite;
       will-change: transform;
+      backface-visibility: hidden;
     }
     .clip-layer-a {
-      animation: clipCrossfadeA 10s ease-in-out infinite;
+      animation: clipCrossfadeA 11s ease-in-out infinite;
       will-change: transform, opacity;
+      backface-visibility: hidden;
     }
     .clip-layer-b {
-      animation: clipCrossfadeB 10s ease-in-out infinite;
+      animation: clipCrossfadeB 11s ease-in-out infinite;
       will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+    .reel-media-in {
+      animation: reelMediaIn 240ms var(--ease-out) both;
+    }
+    .reel-body-in {
+      animation: reelBodyIn 260ms var(--ease-out) both;
+    }
+    .view-enter {
+      animation: viewFadeIn 200ms var(--ease-out) both;
+    }
+    .reel-seg-fill {
+      transition: width 260ms var(--ease-out);
     }
 
     /* Netflix Poster Tile Hover Scale */
     .poster-card {
       border-radius: 6px;
       overflow: hidden;
-      transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+      background: #1A1A18;
+      transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
       will-change: transform;
     }
     .poster-card:hover {
-      transform: scale(1.05);
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.6);
+      transform: scale(1.045);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
       z-index: 15;
     }
 
@@ -822,12 +851,16 @@
     }
 
     const ENABLE_LIVE_POSTERS = __LIVE_POSTERS__;
-    const POSTER_CACHE_KEY = 'cr_hd_poster_cache_v1';
+    const POSTER_CACHE_KEY = 'cr_hd_poster_cache_v2';
     const normTitle = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+    const squashTitle = (s) => normTitle(s).replace(/^(?:the|a|an)\s+/, '').replace(/\s+/g, '');
+    const KNOWN_FILM_LANGS = ['telugu', 'hindi', 'tamil', 'malayalam', 'kannada', 'marathi', 'bengali', 'punjabi', 'gujarati', 'english', 'korean', 'japanese', 'french', 'spanish'];
 
     // Instant 0ms verified CORS-safe HD poster & widescreen still catalog (TMDB, Wikimedia, IMAX)
     const CURATED_HD_POSTERS = {
       'rao bahadur': 'https://upload.wikimedia.org/wikipedia/commons/5/58/RB-FL.jpg',
+      'the rajasaab': 'https://upload.wikimedia.org/wikipedia/en/9/9e/The_RajaSaab_poster.jpg',
+      'raja saab': 'https://upload.wikimedia.org/wikipedia/en/9/9e/The_RajaSaab_poster.jpg',
       'the odyssey': 'https://image.tmdb.org/t/p/w780/pe5cCoX5iIb5IWKPsbPkCwjLFHt.jpg',
       'project hail mary': 'https://upload.wikimedia.org/wikipedia/en/3/3b/Project_Hail_Mary_poster.jpg',
       'marty supreme': 'https://upload.wikimedia.org/wikipedia/en/b/ba/Marty_Supreme_poster.jpg',
@@ -857,107 +890,288 @@
 
     function lookupCuratedPoster(title) {
       const k = normTitle(title);
+      const sq = squashTitle(title);
       if (!k) return '';
       if (CURATED_HD_POSTERS[k]) return CURATED_HD_POSTERS[k];
-      if (k.length < 5) return '';
       for (const [ck, url] of Object.entries(CURATED_HD_POSTERS)) {
-        if (ck.length >= 5 && (k.startsWith(ck + ' ') || ck.startsWith(k + ' '))) return url;
+        if (squashTitle(ck) === sq && sq.length >= 4) return url;
+        if (k.length >= 5 && ck.length >= 5 && (k.startsWith(ck + ' ') || ck.startsWith(k + ' '))) return url;
       }
       return '';
     }
 
     function readPosterCache() {
-      try { return JSON.parse(sessionStorage.getItem(POSTER_CACHE_KEY) || '{}'); } catch (_) { return {}; }
+      try { return JSON.parse(localStorage.getItem(POSTER_CACHE_KEY) || '{}'); } catch (_) { return {}; }
     }
     function writePosterCache(cache) {
-      try { sessionStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+      try {
+        const keys = Object.keys(cache);
+        if (keys.length > 160) keys.slice(0, keys.length - 160).forEach(k => delete cache[k]);
+        localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(cache));
+      } catch (_) {}
+    }
+
+    function extractFilmYearFromText(pageTitle, desc, extract) {
+      const mTitle = /\((19\d\d|20\d\d)\s+[^)]*film\)/i.exec(pageTitle || '');
+      if (mTitle) return parseInt(mTitle[1], 10);
+      const mDesc = /\b(19\d\d|20\d\d)\b[^.]*\b(?:film|movie)\b/i.exec(desc || '');
+      if (mDesc) return parseInt(mDesc[1], 10);
+      const mExt = /\b(?:is|was)\s+(?:an?\s+)?(?:upcoming\s+)?(19\d\d|20\d\d)\b/i.exec(extract || '');
+      if (mExt) return parseInt(mExt[1], 10);
+      const mExt2 = /\b(19\d\d|20\d\d)\s+(?:Indian|American|British|Telugu|Hindi|Tamil|Malayalam|Kannada|English|Korean|Japanese)[^.]{0,45}\b(?:film|movie)\b/i.exec(extract || '');
+      if (mExt2) return parseInt(mExt2[1], 10);
+      return 0;
+    }
+
+    function scoreWikiPosterCandidate(pg, cleanTitle, targetYear, minYear, maxYear, langLower, directorLower) {
+      const rawTitle = String(pg.title || '');
+      const desc = String(pg.description || '');
+      const extract = String(pg.extract || '');
+      const pt = normTitle(rawTitle);
+      const metaText = `${rawTitle} ${desc} ${extract}`.toLowerCase();
+
+      // Reject non-film pages (soundtracks, people, lists, TV shows)
+      if (/\b(soundtrack|discography|album|list of|filmography|television series|tv series|episode|season \d|rapper|singer|cricketer|politician)\b/i.test(`${rawTitle} ${desc}`)) {
+        return { score: -1, url: '' };
+      }
+      if (!/\b(film|movie|cinema|motion picture|feature)\b/i.test(metaText)) {
+        return { score: -1, url: '' };
+      }
+
+      // Verify image exists and isn't a soundtrack cover, logo, flag, or vector
+      const rawSrc = (pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source) || '';
+      const safe = safeImgUrl(rawSrc);
+      if (!safe || /\.(?:svg|tif|tiff|pdf)(\?|$)/i.test(safe) || /(?:soundtrack|album|flag_of|logo|silhouette|no_image)/i.test(safe)) {
+        return { score: -1, url: '' };
+      }
+
+      // Strict title match (handles joined/spaced titles like "Raja Saab" vs "The RajaSaab")
+      const targetSq = squashTitle(cleanTitle);
+      const candSq = squashTitle(rawTitle);
+      const targetTokens = new Set(normTitle(cleanTitle).split(' ').filter(w => w.length > 1));
+      const pTokens = pt.split(' ').filter(w => w.length > 1);
+      let overlap = 0;
+      targetTokens.forEach(t => { if (pTokens.includes(t)) overlap++; });
+      const tokenRatio = targetTokens.size > 0 ? overlap / targetTokens.size : 0;
+
+      let score = 0;
+      if (candSq && targetSq && candSq === targetSq) score += 110;
+      else if (candSq && targetSq && targetSq.length >= 5 && (candSq.includes(targetSq) || targetSq.includes(candSq))) score += 72;
+      else if (tokenRatio >= 0.6) score += 50;
+      else return { score: -1, url: '' };
+
+      // Strict release-year verification (blocks old remakes/same-title films from earlier decades!)
+      const candYear = extractFilmYearFromText(rawTitle, desc, extract);
+      const dirTokens = directorLower ? directorLower.split(/\s+/).filter(w => w.length > 2) : [];
+      const directorMatch = dirTokens.length > 0 && dirTokens.some(w => metaText.includes(w));
+
+      if (candYear > 0) {
+        if (candYear < minYear || candYear > maxYear) return { score: -1, url: '' };
+        score += (candYear === targetYear) ? 65 : 35;
+      } else if (!directorMatch) {
+        return { score: -1, url: '' };
+      }
+
+      // Language verification (prevents matching wrong-language films sharing a title)
+      if (langLower && KNOWN_FILM_LANGS.includes(langLower)) {
+        const langRe = new RegExp(`\\b${langLower}(?:-language|\\s+film|\\s+cinema|\\s+action|\\s+drama|\\s+comedy|\\s+thriller|\\s+fantasy|\\s+horror)?\\b`, 'i');
+        if (langRe.test(`${desc} ${extract}`)) {
+          score += 55;
+        } else {
+          const otherLangMatch = KNOWN_FILM_LANGS.find(l => l !== langLower && new RegExp(`\\b${l}-language\\b`, 'i').test(extract));
+          if (otherLangMatch) {
+            // Allow same-year pan-Indian dubbed screenings when director matches; reject unrelated wrong-language films
+            score += (directorMatch && candYear === targetYear) ? -10 : -110;
+          }
+        }
+      }
+
+      if (directorMatch) score += 65;
+
+      // Prefer portrait theatrical posters over wide landscape stills
+      const tw = (pg.thumbnail && pg.thumbnail.width) || 0;
+      const th = (pg.thumbnail && pg.thumbnail.height) || 0;
+      if (tw > 0 && th > 0) {
+        if (th >= tw * 1.1) score += 24;
+        else if (tw > th * 1.35) score -= 24;
+      }
+      if (/poster|first_look|_fl\b/i.test(safe)) score += 18;
+
+      return { score, url: safe };
+    }
+
+    function getFilmLookupMeta(filmOrTitle, yearFallback) {
+      if (filmOrTitle && typeof filmOrTitle === 'object') {
+        const relYr = parseInt(String(filmOrTitle.releaseDate || '').slice(0, 4), 10) || 0;
+        const showYr = parseInt(String(filmOrTitle.showDate || '').slice(0, 4), 10) || 0;
+        return {
+          title: String(filmOrTitle.movieTitle || ''),
+          language: String(filmOrTitle.language || ''),
+          director: String(filmOrTitle.director || ''),
+          hasReleaseDate: relYr >= 1950,
+          targetYear: relYr || showYr || yearFallback || getYear(),
+        };
+      }
+      const t = String(filmOrTitle || '');
+      const fromModel = (M && Array.isArray(M.films)) ? M.films.find(x => x.movieTitle === t) : null;
+      const fromRaw = (!fromModel && RAW && Array.isArray(RAW.orders)) ? RAW.orders.find(x => x.movieTitle === t) : null;
+      const src = fromModel || fromRaw;
+      if (src) return getFilmLookupMeta(src, yearFallback);
+      return { title: t, language: '', director: '', hasReleaseDate: false, targetYear: yearFallback || getYear() };
     }
 
     const resolvingSet = new Set();
     const inFlightPosters = new Map();
-    async function resolveSinglePosterLive(title, year) {
-      if (!ENABLE_LIVE_POSTERS || !title || typeof fetch !== 'function') return '';
+    const failedPosters = new Set();
+    async function resolveSinglePosterLive(filmOrTitle, yearFallback) {
+      if (!ENABLE_LIVE_POSTERS || !filmOrTitle || typeof fetch !== 'function') return '';
+      const meta = getFilmLookupMeta(filmOrTitle, yearFallback);
+      const title = meta.title;
+      if (!title) return '';
       const curated = lookupCuratedPoster(title);
       if (curated) return curated;
 
-      const cache = readPosterCache();
       const cKey = normTitle(title);
-      if (!cKey) return '';
-      if (cache[cKey]) return safeImgUrl(cache[cKey]);
-      if (inFlightPosters.has(cKey)) return inFlightPosters.get(cKey);
+      const langLower = String(meta.language || '').toLowerCase().trim();
+      const directorLower = String(meta.director || '').toLowerCase().replace(/^dir\.\s*/i, '').trim();
+      const targetYear = meta.targetYear;
+      const minYear = meta.hasReleaseDate ? targetYear - 1 : targetYear - 2;
+      const maxYear = targetYear + 1;
+      const cacheKey = `${cKey}|${targetYear}|${langLower}`;
+
+      if (!cKey || failedPosters.has(cacheKey)) return '';
+      const cache = readPosterCache();
+      if (cache[cacheKey]) return safeImgUrl(cache[cacheKey]);
+      if (inFlightPosters.has(cacheKey)) return inFlightPosters.get(cacheKey);
 
       const p = (async () => {
         const cleanTitle = String(title).replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-        const targetTokens = new Set(normTitle(cleanTitle).split(' ').filter(w => w.length > 1));
+        const targetSq = squashTitle(cleanTitle);
 
-        // 1. Try iTunes HD official studio artwork (900x1350, CORS-safe)
-        try {
-          const itUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&media=movie&entity=movie&limit=4`;
-          const ir = await fetch(itUrl);
-          if (ir.ok) {
-            const idata = await ir.json();
-            for (const item of (idata.results || [])) {
-              const itNorm = normTitle(item.trackName);
-              const relYr = parseInt(String(item.releaseDate || '').slice(0, 4), 10) || 0;
-              if (itNorm === cKey && (relYr >= year - 1 || !relYr) && item.artworkUrl100) {
-                const hd = safeImgUrl(item.artworkUrl100.replace(/100x100bb/i, '900x1350bb'));
-                if (hd) { const c2 = readPosterCache(); c2[cKey] = hd; writePosterCache(c2); return hd; }
-              }
-            }
-          }
-        } catch (_) {}
+        // 1. Wikipedia Action API with strict release-year, language & director verification
+        const queries = [];
+        if (langLower && langLower !== 'english') queries.push(`${cleanTitle} ${targetYear} ${langLower} film`);
+        queries.push(`${cleanTitle} ${targetYear} film`);
+        if (directorLower && directorLower.length > 2) queries.push(`${cleanTitle} ${directorLower} film`);
+        if (langLower) queries.push(`${cleanTitle} ${langLower} film`);
 
-        // 2. Try Wikipedia Action API (pilicense=any + origin=* -> official theatrical posters for global & Indian films)
-        const queries = [`${cleanTitle} ${year} film`, `${cleanTitle} film`];
+        let best = { score: 0, url: '' };
+        const seenQ = new Set();
         for (const q of queries) {
+          if (seenQ.has(q)) continue;
+          seenQ.add(q);
           try {
-            const wUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=pageimages&pilicense=any&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*`;
+            const wUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=pageimages|extracts|description&exintro=1&explaintext=1&exsentences=2&pilicense=any&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*`;
             const wr = await fetch(wUrl);
             if (!wr.ok) continue;
             const wd = await wr.json();
             const pages = Object.values((wd.query && wd.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
             for (const pg of pages) {
-              const pt = normTitle(pg.title);
-              if (pt.includes('soundtrack') || pt.includes('discography') || pt.includes('list of')) continue;
-              const pTokens = pt.split(' ');
-              let overlap = 0;
-              targetTokens.forEach(t => { if (pTokens.includes(t)) overlap++; });
-              if (targetTokens.size > 0 && overlap / targetTokens.size < 0.45) continue;
-              const rawSrc = (pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source) || '';
-              const safe = safeImgUrl(rawSrc);
-              if (safe && !/\.(?:svg|tif|tiff|pdf)(\?|$)/i.test(safe)) {
-                const c2 = readPosterCache(); c2[cKey] = safe; writePosterCache(c2);
-                return safe;
-              }
+              const cand = scoreWikiPosterCandidate(pg, cleanTitle, targetYear, minYear, maxYear, langLower, directorLower);
+              if (cand.score > best.score) best = cand;
             }
+            if (best.score >= 160) break;
           } catch (_) {}
         }
+        if (best.score >= 105 && best.url) {
+          const c2 = readPosterCache(); c2[cacheKey] = best.url; writePosterCache(c2);
+          return best.url;
+        }
+
+        // 2. Strict year-verified iTunes HD studio artwork fallback (900x1350, CORS-safe)
+        try {
+          const country = (langLower && langLower !== 'english') ? 'in' : 'us';
+          const itUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&media=movie&entity=movie&country=${country}&limit=6`;
+          const ir = await fetch(itUrl);
+          if (ir.ok) {
+            const idata = await ir.json();
+            let itBest = { score: 0, url: '' };
+            for (const item of (idata.results || [])) {
+              const itSq = squashTitle(item.trackName);
+              const relYr = parseInt(String(item.releaseDate || '').slice(0, 4), 10) || 0;
+              if (!relYr || relYr < minYear || relYr > maxYear) continue;
+              if (itSq !== targetSq) continue;
+              let s = 100 + (relYr === targetYear ? 40 : 15);
+              if (directorLower && String(item.artistName || '').toLowerCase().includes(directorLower.split(' ')[0])) s += 50;
+              const hd = item.artworkUrl100 ? safeImgUrl(item.artworkUrl100.replace(/100x100bb/i, '900x1350bb')) : '';
+              if (hd && s > itBest.score) itBest = { score: s, url: hd };
+            }
+            if (itBest.url) {
+              const c2 = readPosterCache(); c2[cacheKey] = itBest.url; writePosterCache(c2);
+              return itBest.url;
+            }
+          }
+        } catch (_) {}
+
+        failedPosters.add(cacheKey);
         return '';
       })();
 
-      inFlightPosters.set(cKey, p);
-      try { return await p; } finally { inFlightPosters.delete(cKey); }
+      inFlightPosters.set(cacheKey, p);
+      try { return await p; } finally { inFlightPosters.delete(cacheKey); }
+    }
+
+    function applyResolvedPosterInPlace(title, url) {
+      RAW.posters[title] = url;
+      if (M) {
+        M.films.forEach(f => { if (f.movieTitle === title) f.poster = url; });
+        M.screenings.forEach(s => { if (s.movieTitle === title) s.poster = url; });
+      }
+      // Smoothly swap visible <img> elements in-place without tearing down animations
+      const imgs = document.querySelectorAll('img[data-fallback-title]');
+      for (const im of imgs) {
+        if (im.dataset.fallbackTitle === title && im.src !== url) {
+          im.dataset.fbApplied = '';
+          im.src = url;
+        }
+      }
+      // Pre-warm browser cache
+      const pre = new Image();
+      pre.decoding = 'async';
+      pre.src = url;
     }
 
     async function hydrateMissingPostersLive() {
       if (!ENABLE_LIVE_POSTERS || !M) return;
-      const missing = M.films.filter(f => !safeImgUrl(RAW.posters[f.movieTitle]));
+      const missing = M.films.filter(f => !safeImgUrl(RAW.posters[f.movieTitle]) && !resolvingSet.has(f.movieTitle));
       if (!missing.length) return;
+      missing.forEach(f => resolvingSet.add(f.movieTitle));
+
       let changed = false;
-      for (const f of missing) {
-        if (resolvingSet.has(f.movieTitle)) continue;
-        resolvingSet.add(f.movieTitle);
-        const url = await resolveSinglePosterLive(f.movieTitle, getYear());
-        if (url) {
-          RAW.posters[f.movieTitle] = url;
-          changed = true;
-          M = buildModel(committedIds);
-          markAllDirty();
-          renderActiveView();
+      const concurrency = 4;
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < missing.length) {
+          const f = missing[cursor++];
+          const url = await resolveSinglePosterLive(f, getYear());
+          if (url) {
+            changed = true;
+            applyResolvedPosterInPlace(f.movieTitle, url);
+          }
         }
-        await new Promise(r => setTimeout(r, 220));
+      };
+      await Promise.all(Array.from({ length: Math.min(concurrency, missing.length) }, worker));
+
+      if (changed) {
+        M = buildModel(committedIds);
+        markAllDirty();
+        if (activeView === 'studio') renderPoster(activeTpl);
       }
-      if (changed && activeView === 'studio') renderPoster(activeTpl);
+    }
+
+    function preloadAllReelMedia(m) {
+      if (!m) return;
+      const urls = new Set();
+      if (RAW.media && RAW.media.endCreditsArt) urls.add(RAW.media.endCreditsArt);
+      if (RAW.media && RAW.media.stills) {
+        Object.values(RAW.media.stills).forEach(u => { const s = safeImgUrl(u); if (s) urls.add(s); });
+      }
+      (m.films || []).slice(0, 12).forEach(f => { const s = safeImgUrl(f.poster); if (s) urls.add(s); });
+      urls.forEach(u => {
+        const pre = new Image();
+        pre.decoding = 'async';
+        pre.src = u;
+      });
     }
 
     // Deterministic date/time/seat/premiere derivation so LLMs only need minimal raw ticket fields!
@@ -1780,6 +1994,31 @@
       }).join('');
     }
 
+    function buildPosterBackdropStrip(films, count, topOpacity, fadeStartPct, fadeEndPct) {
+      const list = [];
+      const seen = new Set();
+      (films || []).forEach(f => {
+        if (f && f.poster && !seen.has(f.movieTitle)) {
+          seen.add(f.movieTitle);
+          list.push(f);
+        }
+      });
+      if (!list.length) {
+        return `<img src="${RAW.media.endCreditsArt}" alt="" decoding="async" class="w-full h-full object-cover living-poster opacity-60" /><div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(11,11,11,0.45) 0%, rgba(11,11,11,0.88) 58%, #0B0B0B 100%);"></div>`;
+      }
+      const picked = list.slice(0, count || 3);
+      return `
+        <div class="absolute inset-0 bg-[#0B0B0B]">
+          <div class="living-poster" style="position:absolute;top:0;left:-2%;right:-2%;height:64%;display:flex;gap:3px;opacity:${topOpacity || 0.58};">
+            ${picked.map(f => `
+              <img src="${f.poster}" alt="" decoding="async" data-fallback-title="${esc(f.movieTitle)}" style="flex:1;min-width:0;height:100%;object-fit:cover;object-position:center top;" />
+            `).join('')}
+          </div>
+          <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(11,11,11,0.52) 0%, rgba(11,11,11,0.22) ${fadeStartPct || 22}%, rgba(11,11,11,0.92) ${fadeEndPct || 56}%, #0B0B0B 100%);"></div>
+        </div>
+      `;
+    }
+
     // =====================================================================
     // 11 VERTICAL 9:16 REELS (FULL-BLEED POSTERS + LIVING CLIPS + ZERO SLOP)
     // =====================================================================
@@ -1788,6 +2027,10 @@
       const topFilm = m.rewatches[0] || m.films[0] || {};
       const stills = RAW.media.stills || {};
       const appsLine = Object.entries(m.appCounts).map(([k, v]) => `${v} on ${k}`).join(' and ');
+      const peakMonthNames = new Set((m.peakMonths || []).map(p => p.month));
+      const peakFilms = m.screenings.filter(sc => peakMonthNames.has(sc.monthShort));
+      const topCinemaNames = new Set((m.cinemas || []).slice(0, 3).map(c => c.cinema));
+      const topCinemaFilms = m.screenings.filter(sc => topCinemaNames.has(sc.cinema));
 
       return [
         // REEL 1: Opening Credits (Full-Bleed Netflix TV Poster + Poster Row)
@@ -1855,6 +2098,7 @@
           const rw = m.rewatches[0];
           const featured = rw || m.longestFilm || m.films[0];
           return {
+            preloadUrl: featured ? featured.poster : '',
             media: `
               <img src="${featured ? featured.poster : ''}" alt="" decoding="async" data-fallback-title="${esc(featured ? featured.movieTitle : '')}" class="w-full h-full object-cover living-poster" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.08) 38%, rgba(0,0,0,0.88) 72%, #000000 100%);"></div>
@@ -1885,12 +2129,10 @@
           };
         })(),
 
-        // REEL 4: Release Calendar (12-Month Strip)
+        // REEL 4: Release Calendar (Peak-Month Poster Marquee + 12-Month Strip)
         {
-          media: `
-            <div class="absolute inset-0 bg-[#111110]"></div>
-            <img src="${(m.screenings[0] || {}).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.screenings[0] || {}).movieTitle || '')}" class="w-full h-full object-cover opacity-15" style="filter: blur(18px);" />
-          `,
+          preloadUrl: ((peakFilms[0] || m.films[0] || {}).poster) || '',
+          media: buildPosterBackdropStrip(peakFilms.length ? peakFilms : m.films, 3, 0.52, 18, 52),
           body: `
             <div class="space-y-4">
               <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Box office calendar</p>
@@ -1905,7 +2147,7 @@
                     : 'Your screenings across all twelve months.'}
                 ${s.minGap === 1 ? ' Your fastest turnaround was back-to-back days in January.' : s.minGap !== null ? ` Shortest gap between trips was ${s.minGap} days.` : ''}
               </p>
-              <div class="grid grid-cols-12 gap-1 items-end h-40 bg-black/55 border border-white/12 rounded-[10px] p-3">
+              <div class="grid grid-cols-12 gap-1 items-end h-40 bg-black/70 border border-white/15 rounded-[10px] p-3">
                 ${m.monthly.map(mo => {
                   const mx = Math.max(1, ...m.monthly.map(x => x.screenings));
                   const h = mo.screenings === 0 ? 5 : Math.round((mo.screenings / mx) * 100);
@@ -1924,11 +2166,12 @@
           `
         },
 
-        // REEL 5: Showtime Call Sheet (Weekdays vs Weekends + Sprint)
+        // REEL 5: Showtime Call Sheet (Crisp Featured Poster + Weekdays vs Weekends)
         {
+          preloadUrl: (m.fastestBook || topFilm).poster || '',
           media: `
-            <img src="${(m.fastestBook || topFilm).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.fastestBook || topFilm).movieTitle || '')}" class="w-full h-full object-cover opacity-30" style="filter: blur(12px);" />
-            <div class="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-black/50"></div>
+            <img src="${(m.fastestBook || topFilm).poster || ''}" alt="" decoding="async" data-fallback-title="${esc((m.fastestBook || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster opacity-60" />
+            <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.28) 30%, rgba(0,0,0,0.92) 64%, #000000 100%);"></div>
           `,
           body: `
             <div class="space-y-4">
@@ -1948,7 +2191,7 @@
                 ${['Morning Show','Matinee','Evening Show','Late Night'].map(sl => {
                   const cnt = m.screenings.filter(x => x.timeSlot === sl).length;
                   return `
-                    <div class="bg-black/60 border border-white/12 rounded-[8px] p-3 flex items-center justify-between">
+                    <div class="bg-black/65 border border-white/15 rounded-[8px] p-3 flex items-center justify-between">
                       <span class="text-xs text-white/75">${sl}</span>
                       <span class="text-base font-bold text-white tabular-nums">${cnt}</span>
                     </div>
@@ -1963,6 +2206,7 @@
         (() => {
           const premFmt = m.screenings.find(x => /DOLBY|IMAX|4DX|ICE/i.test(x.format || ''));
           return {
+            preloadUrl: stills.hailmary2 || stills.hailmary1 || (premFmt ? premFmt.poster : topFilm.poster) || '',
             media: `
               <img src="${stills.hailmary2 || stills.hailmary1 || (premFmt ? premFmt.poster : topFilm.poster)}" alt="" decoding="async" data-fallback-title="${esc((premFmt || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster opacity-70" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,0.92) 72%, #000000 100%);"></div>
@@ -1995,9 +2239,10 @@
           };
         })(),
 
-        // REEL 7: Hyderabad Cinema Map (Visual Plotted Geo-Map!)
+        // REEL 7: City Cinema Map (Top-Theatre Film Strip + Plotted Geo-Map!)
         {
-          media: `<div class="absolute inset-0 bg-[#111110]"></div>`,
+          preloadUrl: ((topCinemaFilms[0] || m.films[0] || {}).poster) || '',
+          media: buildPosterBackdropStrip(topCinemaFilms.length ? topCinemaFilms : m.films, 3, 0.48, 16, 48),
           body: `
             <div class="space-y-3.5">
               <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Theatre map</p>
@@ -2007,7 +2252,7 @@
               <p class="text-xs text-white/75">
                 Every pin marks a ${esc(getCity())} venue you visited in ${getYear()}.${s.distinctScreens === s.totalScreenings ? ' You never repeated the same auditorium screen twice.' : ''}
               </p>
-              <div class="rounded-[10px] overflow-hidden border border-white/15">
+              <div class="rounded-[10px] overflow-hidden border border-white/15 bg-black/75">
                 ${buildCityMapSVG(m.cinemas, true)}
               </div>
               <div class="flex flex-wrap gap-1.5">
@@ -2019,15 +2264,21 @@
           `
         },
 
-        // REEL 8: BookMyShow-Style Cinema Seating + Seat Character
+        // REEL 8: BookMyShow-Style Cinema Seating + Auditorium Backdrop
         {
-          media: `<div class="absolute inset-0 bg-[#111110]"></div>`,
+          preloadUrl: RAW.media.endCreditsArt || '',
+          media: `
+            <div class="absolute inset-0 bg-[#0B0B0B]">
+              <img src="${RAW.media.endCreditsArt}" alt="Cinema auditorium seats" decoding="async" class="w-full h-full object-cover living-poster" style="object-position: center 72%; opacity: 0.56;" />
+              <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(11,11,11,0.5) 0%, rgba(11,11,11,0.22) 24%, rgba(11,11,11,0.9) 54%, #0B0B0B 100%);"></div>
+            </div>
+          `,
           body: `
             <div class="space-y-3">
               <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Seat placement</p>
               <h2 class="text-2xl sm:text-3xl font-bold text-white" style="line-height: 1.1;">${m.seatChar.title}</h2>
               <p class="text-xs text-[#2EA043] font-bold">${m.seatChar.label}</p>
-              <div class="bg-black/60 border border-white/15 rounded-[10px] p-3">
+              <div class="bg-black/75 border border-white/15 rounded-[10px] p-3">
                 ${buildBmsSeatMapHTML(m.allSeats, 'ALL', true)}
                 <div class="max-w-[180px] mx-auto mt-2 text-center">
                   <div class="bms-screen-arc w-full mb-1"></div>
@@ -2039,13 +2290,14 @@
           `
         },
 
-        // REEL 9: Box Office Receipt (Perforated Ticket Stub)
+        // REEL 9: Box Office Receipt (Watched Films Poster Marquee + Perforated Ticket Stub)
         {
-          media: `<div class="absolute inset-0 bg-[#111110]"></div>`,
+          preloadUrl: (m.films[0] || {}).poster || '',
+          media: buildPosterBackdropStrip(m.films, 4, 0.62, 20, 56),
           body: `
             <div class="space-y-4">
               <p class="text-xs font-bold tracking-[0.16em] text-[#E50914] uppercase">Box office receipt</p>
-              <div class="rounded-[12px] bg-[#1C1C1B] border border-white/15 overflow-hidden">
+              <div class="rounded-[12px] bg-[#1C1C1B]/95 border border-white/20 overflow-hidden" style="background: rgba(24,24,23,0.92);">
                 <div class="p-4 border-b border-dashed border-white/20">
                   <div class="text-xs text-white/60">Total gross across ${s.totalTickets} tickets</div>
                   <div class="text-4xl font-bold text-white tabular-nums mt-1">${fmtINR(s.totalPaid)}</div>
@@ -2080,6 +2332,7 @@
           const topPrem = m.premiereTrips[0];
           const restPrem = m.premiereTrips.slice(1, 4);
           return {
+            preloadUrl: topPrem ? topPrem.poster : topFilm.poster,
             media: `
               <img src="${topPrem ? topPrem.poster : topFilm.poster}" alt="" decoding="async" data-fallback-title="${esc((topPrem || topFilm).movieTitle || '')}" class="w-full h-full object-cover living-poster" />
               <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.12) 34%, rgba(0,0,0,0.92) 68%, #000000 100%);"></div>
@@ -2115,8 +2368,9 @@
 
         // REEL 11: END CREDITS (Full-Bleed Generated Cinema Artwork + 8-Archetype Winner!)
         {
+          preloadUrl: RAW.media.endCreditsArt || '',
           media: `
-            <img src="${RAW.media.endCreditsArt}" alt="Cinema projector beam" class="w-full h-full object-cover living-poster" />
+            <img src="${RAW.media.endCreditsArt}" alt="Cinema projector beam" decoding="async" class="w-full h-full object-cover living-poster" />
             <div class="absolute inset-0" style="background: linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.12) 32%, rgba(0,0,0,0.92) 66%, #000000 100%);"></div>
           `,
           body: `
@@ -2146,14 +2400,14 @@
       const r = reels[currentReel];
 
       document.getElementById('reelCounter').textContent = `Reel ${String(currentReel + 1).padStart(2, '0')} / ${reels.length}`;
-      document.getElementById('reelMediaLayer').innerHTML = r.media;
+      document.getElementById('reelMediaLayer').innerHTML = `<div class="absolute inset-0 reel-media-in">${r.media}</div>`;
       const rb = document.getElementById('reelBody');
-      rb.innerHTML = `<div class="mt-auto">${r.body}</div>`;
+      rb.innerHTML = `<div class="mt-auto reel-body-in">${r.body}</div>`;
       rb.scrollTop = 0;
 
       document.getElementById('reelProgress').innerHTML = reels.map((_, i) => `
         <button data-action="render-reel" data-reel="${i}" class="h-[3px] bg-white/25 overflow-hidden cursor-pointer" title="Reel ${i + 1}">
-          <div class="h-full ${i <= currentReel ? 'bg-[#E50914]' : 'bg-transparent'}" style="width:${i <= currentReel ? '100%' : '0%'}"></div>
+          <div class="h-full reel-seg-fill ${i <= currentReel ? 'bg-[#E50914]' : 'bg-transparent'}" style="width:${i <= currentReel ? '100%' : '0%'}"></div>
         </button>
       `).join('');
 
@@ -2168,13 +2422,15 @@
       }
       dirtyViews.reel = false;
 
-      // Preload next reel image in background for zero-lag swipes
-      const nextReel = reels[currentReel + 1];
-      if (nextReel && nextReel.preloadUrl) {
-        const pre = new Image();
-        pre.decoding = 'async';
-        pre.src = nextReel.preloadUrl;
-      }
+      // Preload next 2 reels + previous reel in background for zero-lag swipes
+      [currentReel + 1, currentReel + 2, currentReel - 1].forEach(n => {
+        const nr = reels[n];
+        if (nr && nr.preloadUrl) {
+          const pre = new Image();
+          pre.decoding = 'async';
+          pre.src = nr.preloadUrl;
+        }
+      });
     }
 
     function stopAuto() {
@@ -2759,9 +3015,15 @@
       ctx.restore();
     }
 
+    let posterRenderSeq = 0;
     async function renderPoster(tpl) {
+      const seq = ++posterRenderSeq;
       activeTpl = tpl;
       document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.tpl === tpl));
+
+      const posters = tpl === 'wall' ? await Promise.all(M.films.slice(0, 12).map(f => loadImg(f.poster))) : [];
+      const endArt = tpl === 'credits' ? await loadImg(RAW.media && RAW.media.endCreditsArt) : null;
+      if (seq !== posterRenderSeq) return;
 
       const canvas = document.getElementById('shareCanvas');
       const ctx = canvas.getContext('2d');
@@ -2782,9 +3044,6 @@
       ctx.fillStyle = '#9A9A94';
       ctx.font = '500 24px Helvetica Neue, Arial, sans-serif';
       ctx.fillText(`${usr}  |  ${cty}  |  ${yr}`, 72, 144);
-
-      const posters = await Promise.all(M.films.slice(0, 12).map(f => loadImg(f.poster)));
-      const endArt = await loadImg(RAW.media && RAW.media.endCreditsArt);
 
       if (tpl === 'wall') {
         ctx.fillStyle = '#FFFFFF';
@@ -2914,15 +3173,15 @@
         ctx.fillText(s.netFeeBeat >= 0 ? `Ahead of booking fees by ${fmtINR(s.netFeeBeat)}` : 'Smart savings applied across orders', 108, 956);
       }
 
-      ctx.fillStyle = '#262624'; ctx.fillRect(72, 1814, 936, 2);
-      ctx.fillStyle = '#8C8C85'; ctx.font = '500 24px Helvetica Neue, Arial, sans-serif';
-      ctx.fillText(`CURTAIN RAISER  |  ${yr} SEASON`, 72, 1862);
+      ctx.fillStyle = '#262624'; ctx.fillRect(72, 1806, 936, 2);
+      ctx.fillStyle = '#8C8C85'; ctx.font = '500 22px Helvetica Neue, Arial, sans-serif';
+      ctx.fillText(`MAKE YOURS  |  rohithraj.github.io/curtain-raiser`, 72, 1858);
       ctx.fillStyle = '#E50914'; ctx.font = '700 24px Helvetica Neue, Arial, sans-serif';
-      ctx.fillText('FINAL CUT', 886, 1862);
+      ctx.fillText('FINAL CUT', 886, 1858);
 
       dirtyViews.studio = false;
       const names = { wall: `${yr} Poster Wall`, credits: 'End Credits', seats: 'Seat and Map', ledger: 'Box Office Stub' };
-      document.getElementById('studioStatus').textContent = `Ready to export ${names[tpl]}`;
+      document.getElementById('studioStatus').textContent = `Ready to share or export ${names[tpl]}`;
     }
 
     // =====================================================================
@@ -2931,7 +3190,10 @@
     function setView(v) {
       activeView = v;
       ['reel', 'catalogue', 'seats', 'studio'].forEach(id => {
-        document.getElementById('view-' + id).classList.toggle('hidden', id !== v);
+        const sec = document.getElementById('view-' + id);
+        const on = id === v;
+        sec.classList.toggle('hidden', !on);
+        sec.classList.toggle('view-enter', on);
       });
       document.querySelectorAll('.nav-tab').forEach(b => {
         const on = b.dataset.view === v;
@@ -3067,11 +3329,22 @@
       return getPublicSiteBase() + 'poster/#d=' + encodeSharePayload(tpl || activeTpl);
     }
 
+    function buildCreateOwnUrl() {
+      return getPublicSiteBase() + '#make';
+    }
+
     function buildPosterShareCaption() {
       const s = M.summary;
       const yr = getYear();
       const usr = getUserName();
-      return `${usr}'s Curtain Raiser ${yr}: ${s.uniqueFilms} films, ${s.totalScreenings} screenings (${s.hours}h ${s.remMins}m) in ${getCity()} — ${M.archetypes.winner.title}.`;
+      return `${usr}'s ${yr} Cinema Wrapped — Curtain Raiser\n${s.uniqueFilms} films · ${s.totalScreenings} screenings · ${s.hours}h ${s.remMins}m in ${getCity()}\nArchetype: ${M.archetypes.winner.title} · Seat: ${M.seatChar.title}`;
+    }
+
+    function buildPosterShareMessage(tpl) {
+      const yr = getYear();
+      const shareUrl = buildPosterShareUrl(tpl || activeTpl);
+      const createUrl = buildCreateOwnUrl();
+      return `${buildPosterShareCaption()}\n\nView my interactive poster: ${shareUrl}\nMake your own ${yr} Cinema Wrapped in 1 step: ${createUrl}`;
     }
 
     function canvasToPngBlob(canvas) {
@@ -3092,7 +3365,7 @@
       const statusEl = document.getElementById('studioStatus');
       const canvas = document.getElementById('shareCanvas');
       const shareUrl = buildPosterShareUrl(activeTpl);
-      const caption = buildPosterShareCaption();
+      const fullMessage = buildPosterShareMessage(activeTpl);
       const title = `${getUserName()}'s Curtain Raiser ${getYear()}`;
       const filename = `Curtain-Raiser-${getYear()}-${activeTpl}.png`;
 
@@ -3101,8 +3374,8 @@
         const file = new File([blob], filename, { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           try {
-            await navigator.share({ files: [file], title, text: `${caption}\n${shareUrl}` });
-            if (statusEl) statusEl.textContent = 'Shared 9:16 poster image and rich-preview link';
+            await navigator.share({ files: [file], title, text: fullMessage });
+            if (statusEl) statusEl.textContent = 'Shared 9:16 poster image, preview message & Make Your Own link';
             return;
           } catch (err) {
             if (err && err.name === 'AbortError') return;
@@ -3112,23 +3385,23 @@
 
       if (navigator && navigator.share) {
         try {
-          await navigator.share({ title, text: caption, url: shareUrl });
-          if (statusEl) statusEl.textContent = 'Shared rich-preview poster link';
+          await navigator.share({ title, text: fullMessage, url: shareUrl });
+          if (statusEl) statusEl.textContent = 'Shared preview message, poster link & Make Your Own link';
           return;
         } catch (err) {
           if (err && err.name === 'AbortError') return;
         }
       }
 
-      // Desktop fallback: download PNG + copy rich-preview share link
+      // Desktop fallback: download PNG + copy full preview message & create-yours link
       try {
         const a = document.createElement('a');
         a.download = filename;
         a.href = canvas.toDataURL('image/png');
         a.click();
       } catch (_) {}
-      copyTextSafe(`${caption}\n${shareUrl}`, btn, 'Share poster', 'Link copied & PNG saved!');
-      if (statusEl) statusEl.textContent = 'Downloaded 1080x1920 PNG and copied rich-preview link for WhatsApp/social media';
+      copyTextSafe(fullMessage, btn, 'Share poster', 'Message copied & PNG saved!');
+      if (statusEl) statusEl.textContent = 'Saved 1080x1920 PNG and copied preview message + Make Your Own link for WhatsApp/social media';
     }
 
     function setupDemoControls() {
@@ -3156,6 +3429,11 @@
       document.getElementById('openPromptModalBtn').addEventListener('click', openP);
       document.getElementById('closePromptModal').addEventListener('click', closeP);
       pMod.addEventListener('click', (e) => { if (e.target.id === 'promptModal') closeP(); });
+
+      // Deep link from shared poster invite: #make opens the 1-step Make Your Own modal automatically
+      if (typeof window !== 'undefined' && window.location && window.location.hash === '#make') {
+        openP();
+      }
     }
 
     function init() {
@@ -3186,7 +3464,7 @@
         if (el) inspectBmsSeat(el.dataset.seat);
       });
 
-      // Self-healing poster fallback: first heal broken/hallucinated URLs via curated HD or live resolver, then SVG fallback
+      // Self-healing poster fallback: first heal broken/hallucinated URLs via curated HD or verified live resolver, then SVG fallback
       document.addEventListener('error', (e) => {
         const t = e.target;
         if (!t || t.tagName !== 'IMG') return;
@@ -3195,17 +3473,13 @@
           t.dataset.healedOnce = '1';
           const curated = lookupCuratedPoster(title);
           if (curated && t.src !== curated) {
-            RAW.posters[title] = curated;
-            t.src = curated;
+            applyResolvedPosterInPlace(title, curated);
             return;
           }
           if (ENABLE_LIVE_POSTERS) {
-            resolveSinglePosterLive(title, getYear()).then(liveUrl => {
+            resolveSinglePosterLive(getFilmLookupMeta(title, getYear()), getYear()).then(liveUrl => {
               if (liveUrl && t.src !== liveUrl) {
-                RAW.posters[title] = liveUrl;
-                t.src = liveUrl;
-                M = buildModel(committedIds);
-                markAllDirty();
+                applyResolvedPosterInPlace(title, liveUrl);
               } else if (!t.dataset.fbApplied) {
                 t.dataset.fbApplied = '1';
                 t.src = makeFallbackPosterSVG(title || 'Cinema', '', '');
@@ -3299,9 +3573,9 @@
       const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
       if (copyShareLinkBtn) {
         copyShareLinkBtn.addEventListener('click', (e) => {
-          const shareUrl = buildPosterShareUrl(activeTpl);
-          copyTextSafe(shareUrl, e.currentTarget, 'Copy share link', 'Link copied!');
-          document.getElementById('studioStatus').textContent = 'Copied rich-preview link — paste in WhatsApp, X, or LinkedIn';
+          const msg = buildPosterShareMessage(activeTpl);
+          copyTextSafe(msg, e.currentTarget, 'Copy share link', 'Message & links copied!');
+          document.getElementById('studioStatus').textContent = 'Copied preview message, poster link & Make Your Own link for WhatsApp/social media';
         });
       }
       document.getElementById('downloadPngBtn').addEventListener('click', () => {
@@ -3329,6 +3603,7 @@
 
       renderCuttingRoom();
       setView('reel');
+      preloadAllReelMedia(M);
       hydrateMissingPostersLive();
     }
 

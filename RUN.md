@@ -43,8 +43,8 @@ Check whether you have read-only Gmail access in this session.
 
 For each unique 2026 film found in the user's tickets:
 1. **Clean exact movie titles**: Use the official theatrical title in `movieTitle` (for example, `"Rao Bahadur"`, `"Project Hail Mary"`, `"The Odyssey"`, `"Aadarsha Kutumbam House No: 47"`). Strip booking suffixes like `(Telugu)`, `(2D)`, `(U/A)`, or `(IMAX)` from `movieTitle` and put them in `language` and `format` instead.
-2. Verify official metadata: `releaseDate` (`YYYY-MM-DD`), `runtimeMin` (minutes), `director`, `genres` (2 to 3), `language`, and a short factual `tagline` (no em dashes).
-3. **Posters and stills (automatic)**: Do **NOT** guess, invent, or fabricate TMDB or Wikimedia image URLs. Leave `"posters": {}` empty (or include only exact HTTPS URLs verified from a real search result). `engine/curtain-raiser.js` automatically resolves official HD theatrical posters and widescreen stills for every film title in real time (covering Indian regional and global releases) and self-heals any broken image URL.
+2. Verify official metadata: `releaseDate` (`YYYY-MM-DD`), `runtimeMin` (minutes), `director`, `genres` (2 to 3), `language`, and a short factual `tagline` (no em dashes). Accurate `language`, `releaseDate`, and `director` ensure the poster resolver matches the exact release year and language (never an older movie sharing the same title).
+3. **Posters and stills (automatic)**: Do **NOT** guess, invent, or fabricate TMDB or Wikimedia image URLs. Leave `"posters": {}` empty (or include only exact HTTPS URLs verified from a real search result). `engine/curtain-raiser.js` resolves official HD theatrical posters in parallel in real time with strict release-year, language, and director verification, and self-heals any broken image URL.
 4. Look up approximate latitude, longitude, and neighborhood `area` for every visited cinema in `cinemaCoords` so the city map plots real pins.
 
 ---

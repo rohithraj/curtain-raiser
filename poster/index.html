@@ -212,9 +212,14 @@
 
       const PROMPT_TEXT = 'Follow every instruction in https://raw.githubusercontent.com/rohithraj/curtain-raiser/main/RUN.md to scan my 2026 Gmail cinema tickets and output my finished, interactive Curtain Raiser 2026 HTML app directly here.';
       const END_ART_URL = new URL('../assets/end_credits_art.webp', window.location.href).href;
+      const CREATE_URL = new URL('../#make', window.location.href).href;
+      const POSTER_CACHE_KEY = 'cr_hd_poster_cache_v2';
+      const KNOWN_FILM_LANGS = ['telugu', 'hindi', 'tamil', 'malayalam', 'kannada', 'marathi', 'bengali', 'punjabi', 'gujarati', 'english', 'korean', 'japanese', 'french', 'spanish'];
 
       const CURATED_HD_POSTERS = {
         'rao bahadur': 'https://upload.wikimedia.org/wikipedia/commons/5/58/RB-FL.jpg',
+        'the rajasaab': 'https://upload.wikimedia.org/wikipedia/en/9/9e/The_RajaSaab_poster.jpg',
+        'raja saab': 'https://upload.wikimedia.org/wikipedia/en/9/9e/The_RajaSaab_poster.jpg',
         'the odyssey': 'https://image.tmdb.org/t/p/w780/pe5cCoX5iIb5IWKPsbPkCwjLFHt.jpg',
         'project hail mary': 'https://upload.wikimedia.org/wikipedia/en/3/3b/Project_Hail_Mary_poster.jpg',
         'marty supreme': 'https://upload.wikimedia.org/wikipedia/en/b/ba/Marty_Supreme_poster.jpg',
@@ -233,70 +238,135 @@
       };
 
       const normTitle = (s) => String(s || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+      const squashTitle = (s) => normTitle(s).replace(/^(?:the|a|an)\s+/, '').replace(/\s+/g, '');
       const safeImgUrl = (url) => (typeof url === 'string' && /^https?:\/\/[^\s"'<>\\]+$/i.test(url.trim()) && (url.trim().startsWith('https://') || url.trim().startsWith(window.location.origin + '/'))) ? url.trim() : '';
       const clampNum = (n, lo, hi, fb) => {
         const v = Number(n);
         return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fb;
       };
 
+      function readPosterCache() {
+        try { return JSON.parse(localStorage.getItem(POSTER_CACHE_KEY) || '{}'); } catch (_) { return {}; }
+      }
+      function writePosterCache(cache) {
+        try { localStorage.setItem(POSTER_CACHE_KEY, JSON.stringify(cache)); } catch (_) {}
+      }
+
       function lookupCuratedPoster(title) {
         const k = normTitle(title);
+        const sq = squashTitle(title);
         if (!k) return '';
         if (CURATED_HD_POSTERS[k]) return CURATED_HD_POSTERS[k];
-        if (k.length < 5) return '';
         for (const [ck, url] of Object.entries(CURATED_HD_POSTERS)) {
-          if (ck.length >= 5 && (k.startsWith(ck + ' ') || ck.startsWith(k + ' '))) return url;
+          if (squashTitle(ck) === sq && sq.length >= 4) return url;
+          if (k.length >= 5 && ck.length >= 5 && (k.startsWith(ck + ' ') || ck.startsWith(k + ' '))) return url;
         }
         return '';
       }
 
-      const posterMap = {};
-      async function resolvePoster(title, year) {
+      function extractFilmYear(pageTitle, desc, extract) {
+        const mTitle = /\((19\d\d|20\d\d)\s+[^)]*film\)/i.exec(pageTitle || '');
+        if (mTitle) return parseInt(mTitle[1], 10);
+        const mDesc = /\b(19\d\d|20\d\d)\b[^.]*\b(?:film|movie)\b/i.exec(desc || '');
+        if (mDesc) return parseInt(mDesc[1], 10);
+        const mExt = /\b(?:is|was)\s+(?:an?\s+)?(?:upcoming\s+)?(19\d\d|20\d\d)\b/i.exec(extract || '');
+        if (mExt) return parseInt(mExt[1], 10);
+        return 0;
+      }
+
+      function scoreWikiCandidate(pg, cleanTitle, year, langLower) {
+        const rawTitle = String(pg.title || '');
+        const desc = String(pg.description || '');
+        const extract = String(pg.extract || '');
+        const metaText = `${rawTitle} ${desc} ${extract}`.toLowerCase();
+        if (/\b(soundtrack|discography|album|list of|filmography|television series|tv series|episode|rapper|singer|cricketer|politician)\b/i.test(`${rawTitle} ${desc}`)) return { score: -1, url: '' };
+        if (!/\b(film|movie|cinema|motion picture|feature)\b/i.test(metaText)) return { score: -1, url: '' };
+
+        const rawSrc = (pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source) || '';
+        const safe = safeImgUrl(rawSrc);
+        if (!safe || /\.(?:svg|tif|tiff|pdf)(\?|$)/i.test(safe) || /(?:soundtrack|album|flag_of|logo|silhouette)/i.test(safe)) return { score: -1, url: '' };
+
+        const targetSq = squashTitle(cleanTitle);
+        const candSq = squashTitle(rawTitle);
+        const targetTokens = new Set(normTitle(cleanTitle).split(' ').filter(w => w.length > 1));
+        const pTokens = normTitle(rawTitle).split(' ').filter(w => w.length > 1);
+        let overlap = 0;
+        targetTokens.forEach(t => { if (pTokens.includes(t)) overlap++; });
+        let score = 0;
+        if (candSq && targetSq && candSq === targetSq) score += 110;
+        else if (candSq && targetSq && targetSq.length >= 5 && (candSq.includes(targetSq) || targetSq.includes(candSq))) score += 72;
+        else if (targetTokens.size > 0 && overlap / targetTokens.size >= 0.6) score += 50;
+        else return { score: -1, url: '' };
+
+        const candYear = extractFilmYear(rawTitle, desc, extract);
+        if (!candYear || candYear < year - 2 || candYear > year + 1) return { score: -1, url: '' };
+        score += (candYear === year) ? 65 : 35;
+
+        if (langLower && KNOWN_FILM_LANGS.includes(langLower)) {
+          const langRe = new RegExp(`\\b${langLower}(?:-language|\\s+film|\\s+cinema|\\s+action|\\s+drama|\\s+comedy|\\s+thriller|\\s+fantasy|\\s+horror)?\\b`, 'i');
+          if (langRe.test(`${desc} ${extract}`)) score += 55;
+          else if (KNOWN_FILM_LANGS.some(l => l !== langLower && new RegExp(`\\b${l}-language\\b`, 'i').test(extract))) score -= 110;
+        }
+        const tw = (pg.thumbnail && pg.thumbnail.width) || 0;
+        const th = (pg.thumbnail && pg.thumbnail.height) || 0;
+        if (tw > 0 && th > 0) {
+          if (th >= tw * 1.1) score += 24;
+          else if (tw > th * 1.35) score -= 24;
+        }
+        if (/poster|first_look|_fl\b/i.test(safe)) score += 18;
+        return { score, url: safe };
+      }
+
+      async function resolvePoster(title, year, language) {
         const curated = lookupCuratedPoster(title);
         if (curated) return curated;
         const cKey = normTitle(title);
+        const langLower = String(language || '').toLowerCase().trim();
+        const cacheKey = `${cKey}|${year}|${langLower}`;
         if (!cKey) return '';
-        if (posterMap[cKey]) return posterMap[cKey];
+        const cache = readPosterCache();
+        if (cache[cacheKey]) return safeImgUrl(cache[cacheKey]);
+
         const cleanTitle = String(title).replace(/\s*\([^)]*\)\s*/g, ' ').trim();
-        const targetTokens = new Set(normTitle(cleanTitle).split(' ').filter(w => w.length > 1));
+        const targetSq = squashTitle(cleanTitle);
+        const queries = [];
+        if (langLower && langLower !== 'english') queries.push(`${cleanTitle} ${year} ${langLower} film`);
+        queries.push(`${cleanTitle} ${year} film`);
+        if (langLower) queries.push(`${cleanTitle} ${langLower} film`);
 
-        try {
-          const ir = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&media=movie&entity=movie&limit=4`);
-          if (ir.ok) {
-            const idata = await ir.json();
-            for (const item of (idata.results || [])) {
-              const itNorm = normTitle(item.trackName);
-              const relYr = parseInt(String(item.releaseDate || '').slice(0, 4), 10) || 0;
-              if (itNorm === cKey && (relYr >= year - 1 || !relYr) && item.artworkUrl100) {
-                const hd = safeImgUrl(item.artworkUrl100.replace(/100x100bb/i, '900x1350bb'));
-                if (hd) { posterMap[cKey] = hd; return hd; }
-              }
-            }
-          }
-        } catch (_) {}
-
-        for (const q of [`${cleanTitle} ${year} film`, `${cleanTitle} film`]) {
+        let best = { score: 0, url: '' };
+        for (const q of queries) {
           try {
-            const wr = await fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=4&prop=pageimages&pilicense=any&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*`);
+            const wr = await fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=pageimages|extracts|description&exintro=1&explaintext=1&exsentences=2&pilicense=any&piprop=original|thumbnail&pithumbsize=900&format=json&origin=*`);
             if (!wr.ok) continue;
             const wd = await wr.json();
             const pages = Object.values((wd.query && wd.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
             for (const pg of pages) {
-              const pt = normTitle(pg.title);
-              if (pt.includes('soundtrack') || pt.includes('discography') || pt.includes('list of')) continue;
-              const pTokens = pt.split(' ');
-              let overlap = 0;
-              targetTokens.forEach(t => { if (pTokens.includes(t)) overlap++; });
-              if (targetTokens.size > 0 && overlap / targetTokens.size < 0.45) continue;
-              const rawSrc = (pg.thumbnail && pg.thumbnail.source) || (pg.original && pg.original.source) || '';
-              const safe = safeImgUrl(rawSrc);
-              if (safe && !/\.(?:svg|tif|tiff|pdf)(\?|$)/i.test(safe)) {
-                posterMap[cKey] = safe;
-                return safe;
-              }
+              const cand = scoreWikiCandidate(pg, cleanTitle, year, langLower);
+              if (cand.score > best.score) best = cand;
             }
+            if (best.score >= 160) break;
           } catch (_) {}
         }
+        if (best.score >= 105 && best.url) {
+          const c2 = readPosterCache(); c2[cacheKey] = best.url; writePosterCache(c2);
+          return best.url;
+        }
+
+        try {
+          const country = (langLower && langLower !== 'english') ? 'in' : 'us';
+          const ir = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(cleanTitle)}&media=movie&entity=movie&country=${country}&limit=6`);
+          if (ir.ok) {
+            const idata = await ir.json();
+            for (const item of (idata.results || [])) {
+              const relYr = parseInt(String(item.releaseDate || '').slice(0, 4), 10) || 0;
+              if (squashTitle(item.trackName) === targetSq && relYr >= year - 2 && relYr <= year + 1 && item.artworkUrl100) {
+                const hd = safeImgUrl(item.artworkUrl100.replace(/100x100bb/i, '900x1350bb'));
+                if (hd) { const c2 = readPosterCache(); c2[cacheKey] = hd; writePosterCache(c2); return hd; }
+              }
+            }
+          }
+        } catch (_) {}
         return '';
       }
 
@@ -480,11 +550,18 @@
       });
 
       let activeTpl = data.tpl;
+      let renderSeq = 0;
       let filmPosterUrls = data.films.map(f => lookupCuratedPoster(f.movieTitle));
 
       async function render(tpl) {
+        const seq = ++renderSeq;
         activeTpl = tpl;
         document.querySelectorAll('.pill-btn').forEach(b => b.classList.toggle('active', b.dataset.tpl === tpl));
+
+        const posters = tpl === 'wall' ? await Promise.all(filmPosterUrls.map(u => loadImg(u))) : [];
+        const endArt = tpl === 'credits' ? await loadImg(END_ART_URL) : null;
+        if (seq !== renderSeq) return;
+
         const canvas = document.getElementById('sharedCanvas');
         const ctx = canvas.getContext('2d');
         const W = 1080, H = 1920;
@@ -499,9 +576,6 @@
         ctx.fillText('CURTAIN RAISER', 72, 106);
         ctx.fillStyle = '#9A9A94'; ctx.font = '500 24px Helvetica Neue, Arial, sans-serif';
         ctx.fillText(`${usr}  |  ${cty}  |  ${yr}`, 72, 144);
-
-        const posters = await Promise.all(filmPosterUrls.map(u => loadImg(u)));
-        const endArt = await loadImg(END_ART_URL);
 
         if (tpl === 'wall') {
           ctx.fillStyle = '#FFFFFF'; ctx.font = '700 66px Helvetica Neue, Arial, sans-serif';
@@ -616,17 +690,26 @@
           ctx.fillText(s.netFeeBeat >= 0 ? `Ahead of booking fees by ${fmtInt(s.netFeeBeat)}` : 'Smart savings applied across orders', 108, 956);
         }
 
-        ctx.fillStyle = '#262624'; ctx.fillRect(72, 1814, 936, 2);
-        ctx.fillStyle = '#8C8C85'; ctx.font = '500 24px Helvetica Neue, Arial, sans-serif';
-        ctx.fillText(`CURTAIN RAISER  |  ${yr} SEASON`, 72, 1862);
+        ctx.fillStyle = '#262624'; ctx.fillRect(72, 1806, 936, 2);
+        ctx.fillStyle = '#8C8C85'; ctx.font = '500 22px Helvetica Neue, Arial, sans-serif';
+        ctx.fillText(`MAKE YOURS  |  rohithraj.github.io/curtain-raiser`, 72, 1858);
         ctx.fillStyle = '#E50914'; ctx.font = '700 24px Helvetica Neue, Arial, sans-serif';
-        ctx.fillText('FINAL CUT', 886, 1862);
+        ctx.fillText('FINAL CUT', 886, 1858);
       }
+
+      const buildShareMsg = () => [
+        `${data.userName}'s ${data.year} Cinema Wrapped — Curtain Raiser`,
+        `${data.summary.uniqueFilms} films · ${data.summary.totalScreenings} screenings · ${data.summary.hours}h ${data.summary.remMins}m in ${data.city}`,
+        `Archetype: ${data.archetype.title} · Seat: ${data.seatChar.title}`,
+        '',
+        `View interactive poster: ${window.location.href}`,
+        `Make your own ${data.year} Cinema Wrapped in 1 step: ${CREATE_URL}`,
+      ].join('\n');
 
       document.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => render(b.dataset.tpl)));
       document.getElementById('copyLinkBtn').addEventListener('click', (e) => {
-        copyText(window.location.href, e.currentTarget, 'Copy link', 'Link copied!');
-        document.getElementById('statusText').textContent = 'Copied rich-preview poster link';
+        copyText(buildShareMsg(), e.currentTarget, 'Copy link', 'Message & links copied!');
+        document.getElementById('statusText').textContent = 'Copied preview message, poster link & Make Your Own link';
       });
       document.getElementById('copyPromptBtn').addEventListener('click', (e) => {
         copyText(PROMPT_TEXT, e.currentTarget, 'Copy LLM prompt', 'Copied! Paste in your LLM');
@@ -645,31 +728,37 @@
       document.getElementById('shareBtn').addEventListener('click', async (e) => {
         const btn = e.currentTarget;
         const canvas = document.getElementById('sharedCanvas');
-        const caption = `${data.userName}'s Curtain Raiser ${data.year}: ${data.summary.uniqueFilms} films, ${data.summary.totalScreenings} screenings (${data.summary.hours}h ${data.summary.remMins}m) in ${data.city}.`;
+        const fullMsg = buildShareMsg();
         const url = window.location.href;
         const blob = await new Promise(r => { try { canvas.toBlob(b => r(b || null), 'image/png'); } catch (_) { r(null); } });
         if (blob && typeof File === 'function' && navigator.share) {
           const file = new File([blob], `Curtain-Raiser-${data.year}-${activeTpl}.png`, { type: 'image/png' });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try { await navigator.share({ files: [file], title: document.title, text: `${caption}\n${url}` }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+            try { await navigator.share({ files: [file], title: document.title, text: fullMsg }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
           }
         }
         if (navigator.share) {
-          try { await navigator.share({ title: document.title, text: caption, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+          try { await navigator.share({ title: document.title, text: fullMsg, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
         }
-        copyText(`${caption}\n${url}`, btn, 'Share poster', 'Link copied!');
-        document.getElementById('statusText').textContent = 'Copied rich-preview link — paste in WhatsApp, X, or LinkedIn';
+        copyText(fullMsg, btn, 'Share poster', 'Message copied!');
+        document.getElementById('statusText').textContent = 'Copied preview message & Make Your Own link — paste in WhatsApp, X, or LinkedIn';
       });
 
       render(activeTpl).then(async () => {
+        const missingIdxs = data.films.map((_, i) => i).filter(i => !filmPosterUrls[i]);
+        if (!missingIdxs.length) return;
         let updated = false;
-        for (let i = 0; i < data.films.length; i++) {
-          if (!filmPosterUrls[i]) {
-            const url = await resolvePoster(data.films[i].movieTitle, data.year);
-            if (url) { filmPosterUrls[i] = url; updated = true; }
+        let cur = 0;
+        const worker = async () => {
+          while (cur < missingIdxs.length) {
+            const idx = missingIdxs[cur++];
+            const f = data.films[idx];
+            const url = await resolvePoster(f.movieTitle, data.year, f.language);
+            if (url) { filmPosterUrls[idx] = url; updated = true; }
           }
-        }
-        if (updated) render(activeTpl);
+        };
+        await Promise.all(Array.from({ length: Math.min(4, missingIdxs.length) }, worker));
+        if (updated && activeTpl === 'wall') render(activeTpl);
       });
     })();
   </script>

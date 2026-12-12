@@ -139,6 +139,7 @@
       color: #FFFFFF;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.12);
+      contain: layout style paint;
     }
 
     /* Subtle 35mm Sprocket Rails flanking 9:16 Reel on desktop */
@@ -154,46 +155,74 @@
       );
     }
 
-    /* Letterboxd-style Living Motion Film Loops (GPU transform/opacity only) */
+    /* Letterboxd-style Living Motion Film Loops & Smooth View Transitions (GPU transform/opacity only) */
     @keyframes kenBurnsSlow {
-      0% { transform: scale(1.02) translate3d(0%, 0%, 0); }
-      50% { transform: scale(1.12) translate3d(-2%, -1.5%, 0); }
-      100% { transform: scale(1.02) translate3d(0%, 0%, 0); }
+      0% { transform: scale(1.015) translate3d(0%, 0%, 0); }
+      50% { transform: scale(1.085) translate3d(-1.5%, -1%, 0); }
+      100% { transform: scale(1.015) translate3d(0%, 0%, 0); }
     }
     @keyframes clipCrossfadeA {
-      0%, 42% { opacity: 1; transform: scale(1.03) translate3d(0%, 0%, 0); }
-      50%, 92% { opacity: 0; transform: scale(1.11) translate3d(-2%, 0%, 0); }
-      100% { opacity: 1; transform: scale(1.03) translate3d(0%, 0%, 0); }
+      0%, 42% { opacity: 1; transform: scale(1.02) translate3d(0%, 0%, 0); }
+      50%, 92% { opacity: 0; transform: scale(1.08) translate3d(-1.5%, 0%, 0); }
+      100% { opacity: 1; transform: scale(1.02) translate3d(0%, 0%, 0); }
     }
     @keyframes clipCrossfadeB {
-      0%, 42% { opacity: 0; transform: scale(1.10) translate3d(2%, 0%, 0); }
-      50%, 92% { opacity: 1; transform: scale(1.03) translate3d(0%, 0%, 0); }
-      100% { opacity: 0; transform: scale(1.10) translate3d(2%, 0%, 0); }
+      0%, 42% { opacity: 0; transform: scale(1.08) translate3d(1.5%, 0%, 0); }
+      50%, 92% { opacity: 1; transform: scale(1.02) translate3d(0%, 0%, 0); }
+      100% { opacity: 0; transform: scale(1.08) translate3d(1.5%, 0%, 0); }
+    }
+    @keyframes reelMediaIn {
+      from { opacity: 0.2; }
+      to { opacity: 1; }
+    }
+    @keyframes reelBodyIn {
+      from { opacity: 0; transform: translate3d(0, 10px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes viewFadeIn {
+      from { opacity: 0; transform: translate3d(0, 6px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
     }
 
     .living-poster {
-      animation: kenBurnsSlow 14s ease-in-out infinite;
+      animation: kenBurnsSlow 18s ease-in-out infinite;
       will-change: transform;
+      backface-visibility: hidden;
     }
     .clip-layer-a {
-      animation: clipCrossfadeA 10s ease-in-out infinite;
+      animation: clipCrossfadeA 11s ease-in-out infinite;
       will-change: transform, opacity;
+      backface-visibility: hidden;
     }
     .clip-layer-b {
-      animation: clipCrossfadeB 10s ease-in-out infinite;
+      animation: clipCrossfadeB 11s ease-in-out infinite;
       will-change: transform, opacity;
+      backface-visibility: hidden;
+    }
+    .reel-media-in {
+      animation: reelMediaIn 240ms var(--ease-out) both;
+    }
+    .reel-body-in {
+      animation: reelBodyIn 260ms var(--ease-out) both;
+    }
+    .view-enter {
+      animation: viewFadeIn 200ms var(--ease-out) both;
+    }
+    .reel-seg-fill {
+      transition: width 260ms var(--ease-out);
     }
 
     /* Netflix Poster Tile Hover Scale */
     .poster-card {
       border-radius: 6px;
       overflow: hidden;
-      transition: transform 260ms var(--ease-out), box-shadow 260ms var(--ease-out);
+      background: #1A1A18;
+      transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
       will-change: transform;
     }
     .poster-card:hover {
-      transform: scale(1.05);
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.6);
+      transform: scale(1.045);
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
       z-index: 15;
     }
 
