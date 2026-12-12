@@ -2,17 +2,22 @@
 
 Your personal 2026 Cinema Wrapped across **BookMyShow**, **District**, **PVR INOX**, and **Cinepolis**.
 
-- **Live Preview + Copy Prompt**: [https://rohithraj.github.io/curtain-raiser/](https://rohithraj.github.io/curtain-raiser/)
+- **Live Preview + Copy Prompt**: https://rohithraj.github.io/curtain-raiser/
 - **LLM Runbook**: [RUN.md](RUN.md)
 - **Copyable Prompt**: [PROMPT.md](PROMPT.md)
 - **Security Model**: [SECURITY.md](SECURITY.md)
 
-## Make your own in 2 minutes
+## Make your own in 1 step
 
-1. Open the live preview site and select **Copy LLM prompt** (or copy it from [PROMPT.md](PROMPT.md)).
-2. Paste the prompt into **Gemini**, **ChatGPT**, **Claude**, **Cursor**, or **Antigravity**.
-3. Approve read-only Gmail access so your assistant can scan your 2026 cinema ticket confirmations and follow [RUN.md](RUN.md).
-4. Open the standalone HTML it generates (or paste its JSON output into **How it works -> Preview my wrapped** on the site to render and download offline).
+1. Open https://rohithraj.github.io/curtain-raiser/ and click **Copy prompt** (or copy the single line from [PROMPT.md](PROMPT.md)).
+2. Paste it into **Gemini**, **ChatGPT**, **Claude**, **Cursor**, or **Antigravity** and approve read-only Gmail access.
+3. Your assistant reads [RUN.md](RUN.md) and outputs your finished, interactive **Curtain Raiser 2026** app directly in place (zero extra copy-paste steps).
+
+## How it stays fast and pixel-identical
+
+- Consumer chat LLMs (Gemini Canvas, ChatGPT, Claude) emit a tiny ~80-line HTML document containing only your sanitized 2026 ticket data (`window.CURTAIN_RAISER_DATA`) backed by the pinned client-side runtime (`engine/curtain-raiser.css` and `engine/curtain-raiser.js`).
+- Coding agents with CLI access run `python3 build_html.py` to compile a 100% offline standalone single-file HTML with strict `connect-src 'none'` CSP.
+- Zero servers, zero analytics, and zero data leaves your browser or LLM session.
 
 ## What is included
 
@@ -23,15 +28,15 @@ Your personal 2026 Cinema Wrapped across **BookMyShow**, **District**, **PVR INO
 - **8 End Credits cinephile archetypes**: Scored across genres, rewatches, seat placement, weekday/weekend habits, and fee savings.
 - **Poster Studio**: Exports 1080x1920 PNG cards defaulting to **2026 Poster Wall**, plus End Credits, Seat and Map, and Box Office Stub.
 - **The Cutting Room Floor**: Uncheck tickets booked for friends or family and reload the entire wrap immediately.
-- **Dark and light themes**: Built with warm neutral tokens, zero external scripts, and strict `connect-src 'none'` CSP.
+- **Dark and light themes**: Built with warm neutral tokens and zero third-party scripts.
 
 ## Local CLI build
 
 ```bash
-# Build the public preview site (docs/index.html)
+# Build public preview (index.html, docs/index.html) and hosted engine/ assets
 python3 build_html.py --demo
 
-# Build a personal wrap from your own Gmail text dumps
+# Build a personal offline wrap from your own Gmail exports
 python3 build_wrapped.py \
   --user "Your Name" \
   --city "Bengaluru" \
@@ -42,9 +47,7 @@ python3 build_wrapped.py \
   --out data/wrapped_2026.json
 
 python3 build_html.py --input data/wrapped_2026.json --out dist/curtain_raiser_2026.html
-
-# Run automated security, CSP, XSS, and privacy checks
-python3 security_check.py docs/index.html
+python3 security_check.py index.html
 ```
 
 ## License

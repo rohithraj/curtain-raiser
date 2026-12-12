@@ -1,14 +1,15 @@
-"""Compile template.html + static CSS + wrapped JSON into self-contained HTML.
+"""Compile template.html + static CSS + wrapped JSON into self-contained HTML and runtime engine.
 
-Zero external scripts, strict Content-Security-Policy, supports both:
-- Public preview website (`--demo` -> `docs/index.html`)
-- Personal offline wrap (`--input data/wrapped_2026.json --out dist/curtain_raiser_2026.html`)
+Supports:
+- Public preview + hosted LLM engine (`--demo` -> `index.html`, `docs/index.html`, `engine/curtain-raiser.css`, `engine/curtain-raiser.js`)
+- Personal standalone offline wrap (`--input data/wrapped_2026.json --out dist/curtain_raiser_2026.html`)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -25,6 +26,61 @@ CSP_STRICT = (
     "base-uri 'none'; "
     "form-action 'none';"
 )
+
+
+def build_engine_assets() -> None:
+    """Export engine/curtain-raiser.css and self-mounting engine/curtain-raiser.js from template.html."""
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    tw = STATIC_CSS.read_text(encoding="utf-8") if STATIC_CSS.exists() else ""
+
+    styles = re.findall(r"<style(?:\s+[^>]*)?>([\s\S]*?)</style>", tpl)
+    assert len(styles) >= 2, "Expected static CSS + custom design tokens <style> blocks in template.html"
+    custom_css = styles[1].strip()
+
+    body_m = re.search(r"<body>([\s\S]*?)<script>([\s\S]*?)</script>\s*</body>", tpl)
+    assert body_m, "Could not split body markup and script block in template.html"
+    body_markup = body_m.group(1).strip()
+    script_body = body_m.group(2).strip()
+
+    # Replace __WRAPPED_DATA__ with window.CURTAIN_RAISER_DATA inside the hosted JS engine
+    assert "let RAW = __WRAPPED_DATA__;" in script_body, "Expected `let RAW = __WRAPPED_DATA__;` in template.html"
+    engine_script = script_body.replace(
+        "let RAW = __WRAPPED_DATA__;",
+        "let RAW = (typeof window !== 'undefined' && window.CURTAIN_RAISER_DATA) ? window.CURTAIN_RAISER_DATA : { meta: {}, orders: [] };",
+        1,
+    )
+
+    eng_dir = ROOT / "engine"
+    eng_dir.mkdir(exist_ok=True)
+
+    css_out = eng_dir / "curtain-raiser.css"
+    css_out.write_text(tw.strip() + "\n\n" + custom_css + "\n", encoding="utf-8")
+
+    # Self-mounting IIFE: injects the exact UI shell into #curtain-raiser-root (or document.body) and boots init()
+    markup_json = json.dumps(body_markup, ensure_ascii=False)
+    js_wrapper = (
+        "/* Curtain Raiser 2026 Engine - 100% client-side, zero network calls, zero tracking */\n"
+        "(function () {\n"
+        "  'use strict';\n"
+        f"  const SHELL_HTML = {markup_json};\n"
+        "  function mountCurtainRaiser() {\n"
+        "    if (!window.CURTAIN_RAISER_DATA || !Array.isArray(window.CURTAIN_RAISER_DATA.orders) || !window.CURTAIN_RAISER_DATA.orders.length) {\n"
+        "      const host = document.getElementById('curtain-raiser-root') || document.body;\n"
+        "      host.innerHTML = '<div style=\"padding:32px;font-family:sans-serif;color:#fff;background:#141414;\">Missing window.CURTAIN_RAISER_DATA.orders</div>';\n"
+        "      return;\n"
+        "    }\n"
+        "    const host = document.getElementById('curtain-raiser-root') || document.body;\n"
+        "    host.innerHTML = SHELL_HTML;\n"
+        f"{engine_script}\n"
+        "  }\n"
+        "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountCurtainRaiser);\n"
+        "  else mountCurtainRaiser();\n"
+        "})();\n"
+    )
+    js_out = eng_dir / "curtain-raiser.js"
+    js_out.write_text(js_wrapper, encoding="utf-8")
+    print(f"Built {css_out} ({len(css_out.read_bytes()) // 1024} KB)")
+    print(f"Built {js_out} ({len(js_out.read_bytes()) // 1024} KB)")
 
 
 def compile_html(input_json: Path, output_html: Path, demo_mode: bool = False, keep_booking_ids: bool = False) -> Path:
@@ -57,16 +113,17 @@ def compile_html(input_json: Path, output_html: Path, demo_mode: bool = False, k
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Compile Curtain Raiser HTML from JSON payload.")
-    ap.add_argument("--demo", action="store_true", help="Build public GitHub Pages preview into docs/index.html")
+    ap = argparse.ArgumentParser(description="Compile Curtain Raiser HTML and hosted LLM engine assets.")
+    ap.add_argument("--demo", action="store_true", help="Build public preview (index.html + docs/index.html) and engine/ assets")
     ap.add_argument("--input", type=Path, default=None, help="Input wrapped JSON file")
     ap.add_argument("--out", type=Path, default=None, help="Output HTML path")
     args = ap.parse_args()
 
     if args.demo:
         inp = args.input or (ROOT / "demo" / "demo_2026.json")
-        out = args.out or (ROOT / "docs" / "index.html")
-        compile_html(inp, out, demo_mode=True)
+        build_engine_assets()
+        compile_html(inp, ROOT / "docs" / "index.html", demo_mode=True)
+        compile_html(inp, ROOT / "index.html", demo_mode=True)
     else:
         inp = args.input or (ROOT / "data" / "wrapped_2026.json")
         out = args.out or (ROOT / "dist" / "curtain_raiser_2026.html")
