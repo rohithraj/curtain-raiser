@@ -65,7 +65,22 @@ The Curtain Raiser runtime engine (`curtain-raiser.css` and `curtain-raiser.js`)
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Curtain Raiser 2026</title>
+  <title>Alex's Curtain Raiser 2026 — Cinema Wrapped</title>
+  <meta name="description" content="My 2026 Cinema Wrapped — 9:16 movie reel, seat character, theatre map &amp; poster wall." />
+  <meta name="theme-color" content="#141414" />
+  <link rel="icon" type="image/png" href="https://rohithraj.github.io/curtain-raiser/assets/favicon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Curtain Raiser" />
+  <meta property="og:title" content="Alex's Curtain Raiser 2026 — Cinema Wrapped" />
+  <meta property="og:description" content="My 2026 Cinema Wrapped — 9:16 movie reel, seat character, theatre map &amp; poster wall." />
+  <meta property="og:image" content="https://rohithraj.github.io/curtain-raiser/assets/og-poster.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Alex's Curtain Raiser 2026 — Cinema Wrapped" />
+  <meta name="twitter:description" content="My 2026 Cinema Wrapped — 9:16 movie reel, seat character, theatre map &amp; poster wall." />
+  <meta name="twitter:image" content="https://rohithraj.github.io/curtain-raiser/assets/og-poster.jpg" />
   <link rel="stylesheet" href="https://rohithraj.github.io/curtain-raiser/engine/curtain-raiser.css" />
 </head>
 <body>

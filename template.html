@@ -4,7 +4,28 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="__CSP_CONTENT__" />
-  <title>Curtain Raiser 2026</title>
+  <title>__PAGE_TITLE__</title>
+  <meta name="description" content="__OG_DESCRIPTION__" />
+  <meta name="theme-color" content="#141414" />
+  <link rel="canonical" href="__OG_URL__" />
+  <link rel="icon" type="image/png" href="https://rohithraj.github.io/curtain-raiser/assets/favicon.png" />
+  <link rel="apple-touch-icon" href="https://rohithraj.github.io/curtain-raiser/assets/favicon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Curtain Raiser" />
+  <meta property="og:url" content="__OG_URL__" />
+  <meta property="og:title" content="__OG_TITLE__" />
+  <meta property="og:description" content="__OG_DESCRIPTION__" />
+  <meta property="og:image" content="__OG_IMAGE__" />
+  <meta property="og:image:secure_url" content="__OG_IMAGE__" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="__OG_IMAGE_ALT__" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="__OG_TITLE__" />
+  <meta name="twitter:description" content="__OG_DESCRIPTION__" />
+  <meta name="twitter:image" content="__OG_IMAGE__" />
+  <meta name="twitter:image:alt" content="__OG_IMAGE_ALT__" />
   <style id="tw-static">__STATIC_CSS__</style>
   <style>
     /* =====================================================================
@@ -617,11 +638,15 @@
     <section id="view-studio" class="max-w-[900px] mx-auto px-4 sm:px-6 pt-6 pb-10 space-y-5 hidden">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">9:16 HD Export</p>
+          <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">9:16 HD Export &amp; Share</p>
           <h2 class="text-2xl sm:text-3xl font-bold mt-0.5">Poster Studio</h2>
-          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-muted);">Starts on your 2026 poster wall. Switch card styles with the pills below before downloading.</p>
+          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-muted);">Starts on your 2026 poster wall. Share your poster image, copy a rich-preview link, or download a 1080x1920 PNG.</p>
         </div>
-        <button id="downloadPngBtn" class="btn-primary px-5 py-2.5 text-sm cursor-pointer shrink-0">Download PNG (1080x1920)</button>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="sharePosterBtn" class="btn-primary px-4 py-2.5 text-sm cursor-pointer">Share poster</button>
+          <button id="copyShareLinkBtn" class="btn-muted px-3.5 py-2.5 text-sm cursor-pointer">Copy share link</button>
+          <button id="downloadPngBtn" class="btn-muted px-3.5 py-2.5 text-sm cursor-pointer">Download PNG</button>
+        </div>
       </div>
 
       <!-- Compact Pill Switcher (Poster Wall default!) -->
@@ -2946,12 +2971,14 @@
       if (Array.from(cinSel.options).some(o => o.value === curCin)) cinSel.value = curCin;
     }
 
-    function copyTextSafe(text, btn, originalLabel) {
+    function copyTextSafe(text, btn, originalLabel, doneLabel) {
       const done = () => {
-        btn.textContent = 'Copied! Paste in your LLM';
-        setTimeout(() => { btn.textContent = originalLabel; }, 2400);
+        if (btn) {
+          btn.textContent = doneLabel || 'Copied! Paste in your LLM';
+          setTimeout(() => { btn.textContent = originalLabel; }, 2400);
+        }
       };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
+      if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
       } else {
         fallbackCopy(text, done);
@@ -2968,6 +2995,140 @@
       try { document.execCommand('copy'); } catch (_) {}
       document.body.removeChild(ta);
       if (onDone) onDone();
+    }
+
+    function getPublicSiteBase() {
+      const configured = RAW && RAW.meta && typeof RAW.meta.siteUrl === 'string' ? RAW.meta.siteUrl.trim() : '';
+      if (/^https:\/\/[^\s"'<>]+$/i.test(configured)) {
+        return configured.replace(/\/+$/, '') + '/';
+      }
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'https:' && /\.github\.io$/i.test(window.location.hostname || '')) {
+        try {
+          return new URL('./', window.location.href).href;
+        } catch (_) {}
+      }
+      return 'https://rohithraj.github.io/curtain-raiser/';
+    }
+
+    function encodeSharePayload(tpl) {
+      const s = M.summary;
+      const payload = {
+        v: 1,
+        t: ['wall', 'credits', 'seats', 'ledger'].includes(tpl) ? tpl : 'wall',
+        u: String(getUserName()).slice(0, 32),
+        c: String(getCity()).slice(0, 32),
+        y: getYear(),
+        cur: String(getCurrency()).slice(0, 8),
+        s: [
+          s.uniqueFilms,
+          s.totalScreenings,
+          s.hours,
+          s.remMins,
+          s.distinctCinemas,
+          s.totalTickets,
+          Math.round(s.totalPaid || 0),
+          Math.round(s.myShare || 0),
+          Math.round(s.totalFees || 0),
+          Math.round(s.totalDiscounts || 0),
+          Math.round(s.netFeeBeat || 0),
+        ],
+        a: [
+          String(M.archetypes.winner.title || '').slice(0, 48),
+          String(M.archetypes.winner.bio || '').slice(0, 220),
+        ],
+        sc: [
+          String(M.seatChar.title || '').slice(0, 48),
+          String(M.seatChar.label || '').slice(0, 64),
+          String(M.seatChar.note || '').slice(0, 180),
+          M.seatChar.pctMid || 0,
+          M.seatChar.pctBack || 0,
+          M.seatChar.pctFront || 0,
+          M.seatChar.pctCenter || 0,
+        ],
+        g: String((M.genres[0] && M.genres[0].genre) || 'Cinema').slice(0, 32),
+        apps: Object.keys(M.appCounts || {}).slice(0, 5),
+        f: M.films.slice(0, 12).map(f => [
+          String(f.movieTitle || '').slice(0, 48),
+          String(f.language || '').slice(0, 20),
+          Math.round(f.runtimeMin || 0),
+          f.watchCount || 1,
+        ]),
+        cin: M.cinemas.slice(0, 7).map(c => [
+          String(c.cinema || '').slice(0, 56),
+          String(c.area || '').slice(0, 32),
+          c.visits || 1,
+        ]),
+      };
+      const raw = JSON.stringify(payload);
+      return btoa(unescape(encodeURIComponent(raw))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function buildPosterShareUrl(tpl) {
+      return getPublicSiteBase() + 'poster/#d=' + encodeSharePayload(tpl || activeTpl);
+    }
+
+    function buildPosterShareCaption() {
+      const s = M.summary;
+      const yr = getYear();
+      const usr = getUserName();
+      return `${usr}'s Curtain Raiser ${yr}: ${s.uniqueFilms} films, ${s.totalScreenings} screenings (${s.hours}h ${s.remMins}m) in ${getCity()} — ${M.archetypes.winner.title}.`;
+    }
+
+    function canvasToPngBlob(canvas) {
+      return new Promise((resolve) => {
+        try {
+          if (canvas.toBlob) {
+            canvas.toBlob((blob) => resolve(blob || null), 'image/png');
+          } else {
+            resolve(null);
+          }
+        } catch (_) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function sharePosterCard(btn) {
+      const statusEl = document.getElementById('studioStatus');
+      const canvas = document.getElementById('shareCanvas');
+      const shareUrl = buildPosterShareUrl(activeTpl);
+      const caption = buildPosterShareCaption();
+      const title = `${getUserName()}'s Curtain Raiser ${getYear()}`;
+      const filename = `Curtain-Raiser-${getYear()}-${activeTpl}.png`;
+
+      const blob = await canvasToPngBlob(canvas);
+      if (blob && typeof File === 'function' && navigator && navigator.share) {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file], title, text: `${caption}\n${shareUrl}` });
+            if (statusEl) statusEl.textContent = 'Shared 9:16 poster image and rich-preview link';
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+      }
+
+      if (navigator && navigator.share) {
+        try {
+          await navigator.share({ title, text: caption, url: shareUrl });
+          if (statusEl) statusEl.textContent = 'Shared rich-preview poster link';
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      // Desktop fallback: download PNG + copy rich-preview share link
+      try {
+        const a = document.createElement('a');
+        a.download = filename;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } catch (_) {}
+      copyTextSafe(`${caption}\n${shareUrl}`, btn, 'Share poster', 'Link copied & PNG saved!');
+      if (statusEl) statusEl.textContent = 'Downloaded 1080x1920 PNG and copied rich-preview link for WhatsApp/social media';
     }
 
     function setupDemoControls() {
@@ -3131,6 +3292,18 @@
       document.getElementById('filmModal').addEventListener('click', (e) => { if (e.target.id === 'filmModal') closeMod(); });
 
       document.querySelectorAll('.pill-btn').forEach(b => b.addEventListener('click', () => renderPoster(b.dataset.tpl)));
+      const sharePosterBtn = document.getElementById('sharePosterBtn');
+      if (sharePosterBtn) {
+        sharePosterBtn.addEventListener('click', (e) => sharePosterCard(e.currentTarget));
+      }
+      const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
+      if (copyShareLinkBtn) {
+        copyShareLinkBtn.addEventListener('click', (e) => {
+          const shareUrl = buildPosterShareUrl(activeTpl);
+          copyTextSafe(shareUrl, e.currentTarget, 'Copy share link', 'Link copied!');
+          document.getElementById('studioStatus').textContent = 'Copied rich-preview link — paste in WhatsApp, X, or LinkedIn';
+        });
+      }
       document.getElementById('downloadPngBtn').addEventListener('click', () => {
         try {
           const a = document.createElement('a');

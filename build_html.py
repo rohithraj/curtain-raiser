@@ -8,13 +8,16 @@ Supports:
 from __future__ import annotations
 
 import argparse
+import html as html_lib
 import json
 import re
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TEMPLATE = ROOT / "template.html"
 STATIC_CSS = ROOT / "assets" / "static_utilities.css"
+SITE_BASE = "https://rohithraj.github.io/curtain-raiser"
 
 CSP_STRICT = (
     "default-src 'none'; "
@@ -86,6 +89,69 @@ def build_engine_assets() -> None:
     print(f"Built {js_out} ({len(js_out.read_bytes()) // 1024} KB)")
 
 
+def _build_social_meta(data: dict, demo_mode: bool) -> dict[str, str]:
+    meta = data.get("meta") or {}
+    year = int(meta.get("year") or 2026)
+    site_base = str(meta.get("siteUrl") or SITE_BASE).rstrip("/")
+    if not site_base.startswith("https://"):
+        site_base = SITE_BASE
+
+    if demo_mode:
+        title = f"Curtain Raiser {year} — Your Personal Cinema Wrapped"
+        desc = (
+            f"Turn your {year} BookMyShow, District, PVR INOX & Cinepolis tickets into a 9:16 vertical "
+            "cinema reel, city theatre map, seat character & HD poster wall. 100% private."
+        )
+        og_url = f"{site_base}/"
+        og_image = f"{site_base}/assets/og-preview.jpg"
+        og_image_alt = f"Curtain Raiser {year} — Your Personal Cinema Wrapped preview"
+    else:
+        user = str(meta.get("userName") or "").strip()[:32]
+        city = str(meta.get("city") or "").strip()[:32]
+        orders = data.get("orders") or []
+        unique_films = len({str(o.get("movieTitle") or "").strip() for o in orders if o.get("movieTitle")})
+        screenings: dict[tuple, int] = {}
+        for o in orders:
+            key = (
+                str(o.get("movieTitle") or ""),
+                str(o.get("showDate") or ""),
+                str(o.get("showTime24") or ""),
+                str(o.get("cinema") or ""),
+            )
+            if key not in screenings:
+                screenings[key] = int(o.get("runtimeMin") or 0)
+        total_mins = sum(screenings.values())
+        hrs, rem = divmod(total_mins, 60)
+        owner_prefix = f"{user}'s " if user else "My "
+        title = f"{owner_prefix}Curtain Raiser {year} — Cinema Wrapped"
+        loc = f" in {city}" if city else ""
+        desc = (
+            f"{unique_films} films, {len(screenings)} screenings ({hrs}h {rem}m){loc} — "
+            f"9:16 cinema reel, seat character, theatre map & {year} poster wall."
+        )
+        og_url = f"{site_base}/"
+        custom_og = str(meta.get("ogImage") or "").strip()
+        og_image = custom_og if custom_og.startswith("https://") else f"{site_base}/assets/og-poster.jpg"
+        og_image_alt = f"{owner_prefix}Curtain Raiser {year} Cinema Poster Wall"
+
+    def _esc(val: str) -> str:
+        return (
+            val.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+        )
+
+    return {
+        "__PAGE_TITLE__": _esc(title),
+        "__OG_TITLE__": _esc(title),
+        "__OG_DESCRIPTION__": _esc(desc),
+        "__OG_URL__": _esc(og_url),
+        "__OG_IMAGE__": _esc(og_image),
+        "__OG_IMAGE_ALT__": _esc(og_image_alt),
+    }
+
+
 def compile_html(input_json: Path, output_html: Path, demo_mode: bool = False, keep_booking_ids: bool = False) -> Path:
     data = json.loads(input_json.read_text(encoding="utf-8"))
     data.setdefault("meta", {})
@@ -110,6 +176,8 @@ def compile_html(input_json: Path, output_html: Path, demo_mode: bool = False, k
         .replace("__WRAPPED_DATA__", payload, 1)
         .replace("__LIVE_POSTERS__", "false", 1)
     )
+    for token, val in _build_social_meta(data, demo_mode=demo_mode).items():
+        final_html = final_html.replace(token, val)
 
     output_html.parent.mkdir(parents=True, exist_ok=True)
     output_html.write_text(final_html, encoding="utf-8")
@@ -129,6 +197,12 @@ def main() -> None:
         build_engine_assets()
         compile_html(inp, ROOT / "docs" / "index.html", demo_mode=True)
         compile_html(inp, ROOT / "index.html", demo_mode=True)
+        poster_src = ROOT / "poster" / "index.html"
+        if poster_src.exists():
+            poster_dst = ROOT / "docs" / "poster" / "index.html"
+            poster_dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(poster_src, poster_dst)
+            print(f"Synced {poster_dst}")
     else:
         inp = args.input or (ROOT / "data" / "wrapped_2026.json")
         out = args.out or (ROOT / "dist" / "curtain_raiser_2026.html")
