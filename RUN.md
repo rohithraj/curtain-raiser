@@ -67,7 +67,7 @@ The Curtain Raiser runtime engine (`curtain-raiser.css` and `curtain-raiser.js`)
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Alex's Curtain Raiser 2026 — Cinema Wrapped</title>
   <meta name="description" content="My 2026 Cinema Wrapped — 9:16 movie reel, seat character, theatre map &amp; poster wall." />
-  <meta name="theme-color" content="#141414" />
+  <meta name="theme-color" content="#F5F5F2" />
   <link rel="icon" type="image/png" href="https://rohithraj.github.io/curtain-raiser/assets/favicon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Curtain Raiser" />

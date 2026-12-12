@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="__CSP_CONTENT__" />
   <title>__PAGE_TITLE__</title>
   <meta name="description" content="__OG_DESCRIPTION__" />
-  <meta name="theme-color" content="#141414" />
+  <meta name="theme-color" content="#F5F5F2" />
   <link rel="canonical" href="__OG_URL__" />
   <link rel="icon" type="image/png" href="https://rohithraj.github.io/curtain-raiser/assets/favicon.png" />
   <link rel="apple-touch-icon" href="https://rohithraj.github.io/curtain-raiser/assets/favicon.png" />
@@ -30,32 +30,10 @@
   <style>
     /* =====================================================================
        CURTAIN RAISER 2026 DESIGN TOKENS
-       Netflix Hawkins + Appllama Semantic Dual Theme (Warm Neutral Family)
-       Single Locked Accent: #E50914 (Netflix Red)
+       Editorial Warm-White Theme + Single Locked Accent (#D40813)
        Shape Lock: buttons 4px, chips 4px, cards 12px, pills 999px
        ===================================================================== */
-    :root {
-      --bg: #141414;
-      --bg-deep: #0B0B0B;
-      --card: #1C1C1B;
-      --surface: #262624;
-      --border: #2F2F2C;
-      --border-strong: #454540;
-      --ink: #FFFFFF;
-      --ink-secondary: #D4D4D0;
-      --ink-muted: #9A9A94;
-      --ink-dim: #6E6E69;
-      --accent: #E50914;
-      --accent-hover: #C11119;
-      --success: #2EA043;
-      --bms-green: #1EA83C;
-      --map-land: #1A1A18;
-      --map-water: #112233;
-      --map-road: #30302C;
-      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    }
-
-    html.light {
+    :root, html.light {
       --bg: #F5F5F2;
       --bg-deep: #EBEBE6;
       --card: #FFFFFF;
@@ -73,6 +51,7 @@
       --map-land: #EAEAE4;
       --map-water: #C8DDF0;
       --map-road: #D4D4CC;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     }
 
     * { box-sizing: border-box; }
@@ -368,10 +347,6 @@
         <button id="jumpCutBtn" class="btn-muted px-2.5 py-1.5 text-xs cursor-pointer hidden md:inline-flex items-center gap-1.5">
           <span id="navOrderCount">13 / 13 orders</span>
         </button>
-        <button id="themeToggle" class="btn-muted w-9 h-9 flex items-center justify-center cursor-pointer" title="Switch dark or light mode" aria-label="Toggle dark mode">
-          <svg id="iconSun" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <svg id="iconMoon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
-        </button>
       </div>
     </div>
   </header>
@@ -663,36 +638,37 @@
     </section>
 
     <!-- ================================================================
-         VIEW 4: POSTER STUDIO (DEFAULT = 2026 POSTER WALL + SMALL PILLS)
+         VIEW 4: SHARE POSTER STUDIO (POSTER -> 4 STYLE PILLS -> SINGLE SHARE CTA)
     ================================================================= -->
-    <section id="view-studio" class="max-w-[900px] mx-auto px-4 sm:px-6 pt-6 pb-10 space-y-5 hidden">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">9:16 HD Export &amp; Share</p>
-          <h2 class="text-2xl sm:text-3xl font-bold mt-0.5">Poster Studio</h2>
-          <p class="text-xs sm:text-sm mt-1" style="color: var(--ink-muted);">Starts on your 2026 poster wall. Share your poster image, copy a rich-preview link, or download a 1080x1920 PNG.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <button id="sharePosterBtn" class="btn-primary px-4 py-2.5 text-sm cursor-pointer">Share poster</button>
-          <button id="copyShareLinkBtn" class="btn-muted px-3.5 py-2.5 text-sm cursor-pointer">Copy share link</button>
-          <button id="downloadPngBtn" class="btn-muted px-3.5 py-2.5 text-sm cursor-pointer">Download PNG</button>
-        </div>
+    <section id="view-studio" class="max-w-[900px] mx-auto px-4 sm:px-6 pt-6 pb-10 hidden">
+      <div class="text-center" style="margin-bottom: 20px;">
+        <p class="text-xs font-bold tracking-[0.14em] uppercase" style="color: var(--accent);">9:16 HD Poster</p>
+        <h2 class="text-2xl font-bold" style="margin-top: 4px;">Share your 2026 wrap</h2>
+        <p class="text-xs sm:text-sm max-w-xl mx-auto" style="color: var(--ink-muted); margin-top: 4px;">Pick a poster style below and share your card with your stats preview and link.</p>
       </div>
 
-      <!-- Compact Pill Switcher (Poster Wall default!) -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button data-tpl="wall" class="pill-btn active">2026 Poster Wall</button>
-        <button data-tpl="credits" class="pill-btn">End Credits</button>
-        <button data-tpl="seats" class="pill-btn">Seat &amp; Map</button>
-        <button data-tpl="ledger" class="pill-btn">Box Office Stub</button>
-      </div>
-
-      <!-- Live 9:16 Preview -->
-      <div class="flex flex-col items-center">
-        <div class="panel p-2.5 sm:p-3">
+      <!-- Live 9:16 Preview + 4 Options Directly Under Poster + Prominent Single Share CTA -->
+      <div class="flex flex-col items-center gap-4">
+        <div class="panel" style="padding: 10px;">
           <canvas id="shareCanvas" width="1080" height="1920" class="w-[290px] sm:w-[340px] h-auto rounded-[8px] block bg-black"></canvas>
         </div>
-        <p id="studioStatus" class="text-xs mt-2.5" style="color: var(--ink-muted);">Ready to export 2026 Poster Wall</p>
+
+        <!-- All 4 Poster Style Options Directly Under Poster -->
+        <div class="flex flex-wrap items-center justify-center gap-2 max-w-xl">
+          <button data-tpl="wall" class="pill-btn active">2026 Poster Wall</button>
+          <button data-tpl="credits" class="pill-btn">End Credits</button>
+          <button data-tpl="seats" class="pill-btn">Seat &amp; Map</button>
+          <button data-tpl="ledger" class="pill-btn">Box Office Stub</button>
+        </div>
+
+        <!-- Single Very Prominent Share Button -->
+        <div class="w-full flex flex-col items-center" style="max-width: 380px; margin-top: 4px;">
+          <button id="sharePosterBtn" class="btn-primary w-full text-base cursor-pointer flex items-center justify-center gap-2" style="padding: 14px 24px; border-radius: 10px; box-shadow: 0 10px 26px rgba(212, 8, 19, 0.30); font-size: 16px; letter-spacing: 0.01em;">
+            <svg width="20" height="20" class="shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <span>Share poster</span>
+          </button>
+          <p id="studioStatus" class="text-xs text-center" style="color: var(--ink-muted); margin-top: 10px;">Shares your 2026 Poster Wall image, preview text, and link</p>
+        </div>
       </div>
     </section>
 
@@ -760,7 +736,6 @@
   <script>
     let RAW = __WRAPPED_DATA__;
     const STORE_ORDERS = 'curtain_raiser_2026_orders_v4';
-    const STORE_THEME = 'curtain_raiser_2026_theme_v4';
     const DEFAULT_END_ART = 'https://rohithraj.github.io/curtain-raiser/assets/end_credits_art.webp';
 
     const esc = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1405,17 +1380,6 @@
     let autoTimer = null;
     let M = null;
     const dirtyViews = { reel: true, catalogue: true, seats: true, studio: true };
-
-    // =====================================================================
-    // THEME (DARK / LIGHT MODE)
-    // =====================================================================
-    function applyTheme(mode) {
-      const isLight = mode === 'light';
-      document.documentElement.classList.toggle('light', isLight);
-      document.getElementById('iconSun').classList.toggle('hidden', isLight);
-      document.getElementById('iconMoon').classList.toggle('hidden', !isLight);
-      safeSet(STORE_THEME, isLight ? 'light' : 'dark');
-    }
 
     // =====================================================================
     // SEATING CHARACTER ENGINE (ROW DEPTH + SEAT NUMBER)
@@ -3141,7 +3105,7 @@
 
       dirtyViews.studio = false;
       const names = { wall: `${yr} Poster Wall`, credits: 'End Credits', seats: 'Seat and Map', ledger: 'Box Office Stub' };
-      document.getElementById('studioStatus').textContent = `Ready to share or export ${names[tpl]}`;
+      document.getElementById('studioStatus').textContent = `Shares your ${names[tpl]} image, preview text, and link`;
     }
 
     // =====================================================================
@@ -3164,10 +3128,10 @@
       document.querySelectorAll('.nav-tab').forEach(b => {
         const on = b.dataset.view === v;
         if (b.classList.contains('nav-tab-share')) {
-          b.style.background = on ? 'var(--accent)' : 'rgba(229, 9, 20, 0.14)';
+          b.style.background = on ? 'var(--accent)' : 'rgba(212, 8, 19, 0.1)';
           b.style.color = on ? '#FFFFFF' : 'var(--accent)';
-          b.style.border = '1px solid rgba(229, 9, 20, 0.55)';
-          b.style.borderBottom = '1px solid rgba(229, 9, 20, 0.55)';
+          b.style.border = '1px solid rgba(212, 8, 19, 0.45)';
+          b.style.borderBottom = '1px solid rgba(212, 8, 19, 0.45)';
         } else {
           b.style.color = on ? 'var(--ink)' : 'var(--ink-muted)';
           b.style.fontWeight = on ? '700' : '400';
@@ -3181,7 +3145,7 @@
           b.style.background = 'var(--accent)';
           b.style.color = '#FFFFFF';
           b.style.opacity = on ? '1' : '0.94';
-          b.style.boxShadow = on ? '0 0 0 2px #FFFFFF, 0 6px 18px rgba(229, 9, 20, 0.45)' : '0 4px 14px rgba(229, 9, 20, 0.35)';
+          b.style.boxShadow = on ? '0 0 0 3px rgba(212, 8, 19, 0.22), 0 6px 18px rgba(212, 8, 19, 0.40)' : '0 4px 14px rgba(212, 8, 19, 0.28)';
         } else {
           const on = (tv === 'explore') ? (v === 'catalogue' || v === 'seats') : (tv === v);
           b.style.color = on ? 'var(--accent)' : 'var(--ink-muted)';
@@ -3376,15 +3340,16 @@
         }
       }
 
-      // Desktop fallback: download PNG + copy full preview message & create-yours link
+      // Desktop fallback: download PNG + copy full preview message & website link
       try {
         const a = document.createElement('a');
         a.download = filename;
         a.href = canvas.toDataURL('image/png');
         a.click();
       } catch (_) {}
-      copyTextSafe(fullMessage, btn, 'Share poster', 'Message copied & PNG saved!');
-      if (statusEl) statusEl.textContent = 'Saved 1080x1920 PNG and copied preview message + Make Your Own link for WhatsApp/social media';
+      const lblEl = (btn && btn.querySelector) ? (btn.querySelector('span') || btn) : btn;
+      copyTextSafe(fullMessage, lblEl, 'Share poster', 'Poster saved & message copied!');
+      if (statusEl) statusEl.textContent = 'Saved 1080x1920 PNG and copied preview text + website link for WhatsApp/social media';
     }
 
     function setupDemoControls() {
@@ -3415,7 +3380,7 @@
       RAW = sanitizePayload(RAW);
       committedIds = loadOrders();
       draftIds = new Set(committedIds);
-      applyTheme(safeGet(STORE_THEME) || 'dark');
+      document.documentElement.classList.add('light');
       document.title = `Curtain Raiser ${getYear()}`;
       M = buildModel(committedIds);
       syncAllFilters();
@@ -3488,9 +3453,6 @@
       document.querySelectorAll('.nav-tab, .mob-tab').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
       document.getElementById('navLogo').addEventListener('click', () => setView('reel'));
       document.getElementById('jumpCutBtn').addEventListener('click', scrollToCut);
-      document.getElementById('themeToggle').addEventListener('click', () => {
-        applyTheme(document.documentElement.classList.contains('light') ? 'dark' : 'light');
-      });
 
       document.getElementById('reelPrevBtn').addEventListener('click', () => renderReel(currentReel - 1));
       document.getElementById('reelNextBtn').addEventListener('click', (e) => {
@@ -3543,25 +3505,6 @@
       if (sharePosterBtn) {
         sharePosterBtn.addEventListener('click', (e) => sharePosterCard(e.currentTarget));
       }
-      const copyShareLinkBtn = document.getElementById('copyShareLinkBtn');
-      if (copyShareLinkBtn) {
-        copyShareLinkBtn.addEventListener('click', (e) => {
-          const msg = buildPosterShareMessage(activeTpl);
-          copyTextSafe(msg, e.currentTarget, 'Copy share link', 'Message & links copied!');
-          document.getElementById('studioStatus').textContent = 'Copied preview message, poster link & Make Your Own link for WhatsApp/social media';
-        });
-      }
-      document.getElementById('downloadPngBtn').addEventListener('click', () => {
-        try {
-          const a = document.createElement('a');
-          a.download = `Curtain-Raiser-${getYear()}-${activeTpl}.png`;
-          a.href = document.getElementById('shareCanvas').toDataURL('image/png');
-          a.click();
-          document.getElementById('studioStatus').textContent = `Downloaded Curtain-Raiser-${getYear()}-${activeTpl}.png`;
-        } catch (_) {
-          document.getElementById('studioStatus').textContent = 'Export blocked by browser policy on an external poster.';
-        }
-      });
 
       document.getElementById('cutAllBtn').addEventListener('click', () => {
         draftIds = new Set(RAW.orders.map(o => o.orderUid)); renderCuttingRoom();
