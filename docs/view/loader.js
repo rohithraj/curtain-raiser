@@ -1,5 +1,5 @@
 /* Curtain Raiser 2026 Client-Side Hash Loader (100% browser-local, zero server upload)
- * Decodes personal wrapped data from window.location.hash in 3 formats:
+ * Decodes personal wrapped data from window.location.hash (or ?search fallback) in 3 formats:
  *   1) #z=<base64url(zlib/deflate(JSON))>  - compact Python/JS compressed JSON
  *   2) #d=<base64url(UTF-8 JSON)>          - uncompressed base64url JSON
  *   3) #u=<name>&c=<city>&y=2026&cur=<Rs.|USD>&o=<tilde-delimited order>&... - zero-Python URL-safe format
@@ -7,10 +7,14 @@
 (function () {
   'use strict';
 
-  const PROMPT_TEXT = 'Follow every instruction in https://raw.githubusercontent.com/rohithraj/curtain-raiser/main/RUN.md to scan my 2026 Gmail cinema tickets and give me my personal Curtain Raiser 2026 link.';
+  const PROMPT_TEXT =
+    'Scan my 2026 Gmail movie tickets (read-only; skip non-movies, cancellations, duplicates & strip PII) across BookMyShow, District, PVR INOX, Cinepolis, AMC, Fandango, Regal, Cinemark, Atom & Alamo. ' +
+    'Do NOT create an Artifact, Canvas, or custom HTML/React UI. Reply ONLY with a clickable link to https://rohithraj.github.io/curtain-raiser/view/ using this exact #hash format (100% client-side, never sent to any server) plus a 2-line summary:\n\n' +
+    'https://rohithraj.github.io/curtain-raiser/view/#u=Name&c=City&y=2026&cur=Rs.&apps=App1:N,App2:N&o=Title~YYYY-MM-DD~HH:MM~Cinema~Screen~Format~Language~RuntimeMin~ReleaseYYYY-MM-DD~Tickets~AmountPaid~Fee~Discount~SeatsComma~Source~Tier~GenresComma~Director~Lat,Lng~Area~Rating\n\n' +
+    'Rules: cur=Rs. (India) or cur=USD (US); + for spaces; omit quotes/parens; repeat &o= per 2026 order; clean movie titles (strip 2D/IMAX/language) with accurate release year, language, director & cinema lat,lng.';
 
   function b64urlToBytes(b64u) {
-    const clean = String(b64u || '').trim().replace(/-/g, '+').replace(/_/g, '/');
+    const clean = String(b64u || '').trim().replace(/[).,\s]+$/, '').replace(/-/g, '+').replace(/_/g, '/');
     const pad = clean.length % 4 ? '='.repeat(4 - (clean.length % 4)) : '';
     const bin = atob(clean + pad);
     const out = new Uint8Array(bin.length);
@@ -22,7 +26,6 @@
     if (typeof DecompressionStream !== 'function') {
       throw new Error('Browser does not support DecompressionStream');
     }
-    // Try standard zlib ('deflate'), then raw deflate ('deflate-raw'), then gzip
     for (const fmt of ['deflate', 'deflate-raw', 'gzip']) {
       try {
         const ds = new DecompressionStream(fmt);
@@ -44,24 +47,48 @@
   function normalizeCurrency(raw) {
     const c = decodePlus(raw).trim();
     if (!c) return 'Rs. ';
-    if (/^(?:rs\.?|inr)$/i.test(c)) return 'Rs. ';
+    if (/^(?:rs\.?|inr|₹)$/i.test(c)) return 'Rs. ';
     if (/^(?:usd|\$)$/i.test(c)) return '$';
     if (/^(?:gbp|£)$/i.test(c)) return '£';
     if (/^(?:eur|€)$/i.test(c)) return '€';
-    if (/^rs\.?$/i.test(c)) return 'Rs. ';
     return c;
+  }
+
+  function normalizeDateStr(raw) {
+    const s = String(raw || '').trim().replace(/\//g, '-');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+    if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    return s;
+  }
+
+  function parseSeatTokens(seatsRaw) {
+    const cleaned = String(seatsRaw || '').trim();
+    if (!cleaned || /^(?:none|na|n\/a|ga|general)$/i.test(cleaned)) return [];
+    // Support "F8,F9", "F8; F9", "Row G Seat 8, Row G Seat 9", or "F8 F9"
+    if (/,|;|\//.test(cleaned)) {
+      return cleaned.split(/[,;/]+/).map(s => s.trim()).filter(Boolean);
+    }
+    if (/row\s+[a-z]/i.test(cleaned)) {
+      return [cleaned];
+    }
+    return cleaned.split(/\s+/).map(s => s.trim()).filter(Boolean);
+  }
+
+  function cleanNum(raw) {
+    const s = String(raw || '').replace(/[^0-9.-]/g, '');
+    const n = Number(s);
+    return Number.isFinite(n) ? n : 0;
   }
 
   function expandCompactJson(obj) {
     if (!obj || typeof obj !== 'object') return null;
-    // Already standard Curtain Raiser payload shape ({ meta, orders, ... })
     if (Array.isArray(obj.orders) && obj.orders.length) {
       obj.meta = obj.meta && typeof obj.meta === 'object' ? obj.meta : {};
       obj.meta.isPublicDemo = false;
       if (obj.meta.currencySymbol) obj.meta.currencySymbol = normalizeCurrency(obj.meta.currencySymbol);
       return obj;
     }
-    // Ultra-compact keyed JSON shape ({ u, c, y, cur, apps, ex, cc, o: [...] })
     if (Array.isArray(obj.o) && obj.o.length) {
       const year = parseInt(obj.y, 10) || 2026;
       const city = String(obj.c || 'Your City');
@@ -113,10 +140,9 @@
     const title = get(0);
     if (!title) return null;
     const cinema = get(3) || 'Local Cinema';
-    const seatsRaw = get(13);
-    const seatLabels = seatsRaw ? seatsRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+    const seatLabels = parseSeatTokens(get(13));
     const genresRaw = get(16);
-    const genres = genresRaw ? genresRaw.split(',').map(g => g.trim()).filter(Boolean) : ['Drama'];
+    const genres = genresRaw ? genresRaw.split(/[,;/]+/).map(g => g.trim()).filter(Boolean) : ['Drama'];
     const coordRaw = get(18);
     const area = get(19) || city;
     if (coordRaw && coordRaw.includes(',')) {
@@ -127,67 +153,87 @@
         cinemaCoords[cinema] = { lat, lng, area };
       }
     }
+    const relRaw = normalizeDateStr(get(8));
+    const ratingClean = get(20).replace(/[).,\s]+$/, '') || 'UA';
     return {
       movieTitle: title,
-      showDate: get(1) || '2026-01-01',
+      showDate: normalizeDateStr(get(1)) || '2026-01-01',
       showTime24: get(2) || '19:00',
       cinema,
       screen: get(4) || 'Screen 1',
       format: get(5) || '2D',
       language: get(6) || 'English',
       runtimeMin: parseInt(get(7), 10) || 140,
-      releaseDate: get(8) || null,
+      releaseDate: /^\d{4}-\d{2}-\d{2}$/.test(relRaw) ? relRaw : null,
       ticketCount: Math.max(1, parseInt(get(9), 10) || Math.max(seatLabels.length, 1)),
-      amountPaid: Number(get(10)) || 0,
-      convenienceFee: Number(get(11)) || 0,
-      discount: Number(get(12)) || 0,
+      amountPaid: Math.max(0, cleanNum(get(10))),
+      convenienceFee: Math.max(0, cleanNum(get(11))),
+      discount: Math.max(0, cleanNum(get(12))),
       seatLabels,
       source: get(14) || 'cinema',
       seatTier: get(15) || 'CLASSIC',
       genres,
       director: get(17) || '',
-      censorRating: get(20) || 'UA',
+      censorRating: ratingClean,
       tagline: get(21) || '',
     };
   }
 
   function parseQueryHash(hashStr) {
-    const params = new URLSearchParams(hashStr);
-    const orderVals = params.getAll('o');
+    // Key-aware split so literal '&' inside movie titles (e.g. "Vishwanath & Sons") never breaks parsing
+    const cleaned = String(hashStr || '').trim().replace(/[).]+$/, '');
+    const segments = cleaned.split(/&(?=(?:u|c|y|cur|apps|o|m|ex)=)/);
+    const map = {};
+    const orderVals = [];
+    const coordVals = [];
+
+    segments.forEach((seg) => {
+      const eq = seg.indexOf('=');
+      if (eq < 1) return;
+      const k = seg.slice(0, eq).trim();
+      const v = seg.slice(eq + 1);
+      if (k === 'o') orderVals.push(v);
+      else if (k === 'm') coordVals.push(v);
+      else map[k] = v;
+    });
+
     if (!orderVals.length) return null;
 
-    const userName = decodePlus(params.get('u') || 'Cinephile').trim() || 'Cinephile';
-    const city = decodePlus(params.get('c') || 'Your City').trim() || 'Your City';
-    const year = parseInt(params.get('y') || '2026', 10) || 2026;
-    const cur = normalizeCurrency(params.get('cur') || 'Rs. ');
+    const userName = decodePlus(map.u || 'Cinephile').trim() || 'Cinephile';
+    const city = decodePlus(map.c || 'Your City').trim() || 'Your City';
+    const year = parseInt(decodePlus(map.y || '2026'), 10) || 2026;
+    const cur = normalizeCurrency(map.cur || 'Rs. ');
     const cinemaCoords = {};
 
-    // Optional cinema coordinates params: &m=Cinema+Name~lat,lng~Area
-    params.getAll('m').forEach((mVal) => {
-      const p = mVal.split('~');
-      const cname = decodePlus(p[0] || '').trim();
-      const ll = decodePlus(p[1] || '').split(',');
+    coordVals.forEach((mVal) => {
+      const p = decodePlus(mVal).split('~');
+      const cname = (p[0] || '').trim();
+      const ll = (p[1] || '').split(',');
       const lat = Number(ll[0]);
       const lng = Number(ll[1]);
       if (cname && Number.isFinite(lat) && Number.isFinite(lng)) {
-        cinemaCoords[cname] = { lat, lng, area: decodePlus(p[2] || city).trim() || city };
+        cinemaCoords[cname] = { lat, lng, area: (p[2] || city).trim() || city };
       }
     });
 
     const orders = orderVals
-      .map(v => parseOrderFields(v.split('~'), city, cinemaCoords))
+      .map(v => {
+        // Decode percent-encoded tildes (%7E) before splitting on ~
+        const decodedTilde = String(v || '').replace(/%7e/gi, '~');
+        return parseOrderFields(decodedTilde.split('~'), city, cinemaCoords);
+      })
       .filter(Boolean);
 
     if (!orders.length) return null;
 
-    const exRaw = params.get('ex');
-    const excludedNonMovies = exRaw ? exRaw.split('~').map(decodePlus).map(s => s.trim()).filter(Boolean) : [];
-    const appsRaw = params.get('apps');
+    const exRaw = map.ex ? decodePlus(map.ex) : '';
+    const excludedNonMovies = exRaw ? exRaw.split('~').map(s => s.trim()).filter(Boolean) : [];
+    const appsRaw = map.apps ? decodePlus(map.apps) : '';
     let scannedApps;
     if (appsRaw) {
       scannedApps = appsRaw.split(',').map(tok => {
         const [name, cnt] = tok.split(':');
-        return { name: decodePlus(name || '').trim(), ordersFound: Math.max(0, parseInt(cnt, 10) || 0) };
+        return { name: (name || '').trim(), ordersFound: Math.max(0, parseInt(cnt, 10) || 0) };
       }).filter(a => a.name);
     }
 
@@ -214,14 +260,14 @@
       : '';
     root.innerHTML = `
       <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#F5F5F2;color:#141413;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
-        <div style="width:100%;max-width:520px;background:#FFFFFF;border:1px solid #DCDCD6;border-radius:14px;padding:28px;box-shadow:0 8px 30px rgba(0,0,0,0.05);">
+        <div style="width:100%;max-width:560px;background:#FFFFFF;border:1px solid #DCDCD6;border-radius:14px;padding:28px;box-shadow:0 8px 30px rgba(0,0,0,0.05);">
           <div style="font-size:12px;font-weight:800;letter-spacing:0.16em;color:#D40813;text-transform:uppercase;">Curtain Raiser 2026</div>
           <h1 style="font-size:24px;font-weight:800;margin:8px 0 6px;line-height:1.2;">Open your personal 2026 wrap</h1>
           <p style="font-size:14px;color:#5E5E58;line-height:1.5;margin:0 0 18px;">
-            Copy the prompt below into Claude, ChatGPT, or Gemini (with Gmail connected) to generate your instant 1-tap personal link — 100% private and browser-local.
+            Copy the self-contained prompt below into Claude, ChatGPT, or Gemini (with Gmail connected) to generate your instant 1-tap personal link — works with zero external file fetches, 100% private and browser-local.
           </p>
           ${safeErr}
-          <div style="background:#EBEBE6;border:1px solid #DCDCD6;border-radius:8px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#2E2E2B;word-break:break-word;margin-bottom:14px;">${PROMPT_TEXT}</div>
+          <div style="background:#EBEBE6;border:1px solid #DCDCD6;border-radius:8px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#2E2E2B;white-space:pre-wrap;word-break:break-word;margin-bottom:14px;">${PROMPT_TEXT}</div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             <button id="viewCopyPromptBtn" style="flex:1;min-width:160px;background:#D40813;color:#FFFFFF;border:none;border-radius:8px;padding:12px 18px;font-size:14px;font-weight:700;cursor:pointer;">Copy prompt</button>
             <a href="../" style="flex:1;min-width:140px;text-align:center;text-decoration:none;background:#EFEFEB;color:#141413;border:1px solid #DCDCD6;border-radius:8px;padding:12px 18px;font-size:14px;font-weight:600;">Explore demo</a>
@@ -251,7 +297,14 @@
 
   async function bootFromHash() {
     window.__CURTAIN_RAISER_DEFER_MOUNT = true;
-    const rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+    let rawHash = (window.location.hash || '').replace(/^#/, '').trim();
+    // Defensive fallback: if an LLM emitted ?u=... instead of #u=..., move it into #hash locally
+    if (!rawHash && window.location.search && window.location.search.length > 2) {
+      rawHash = window.location.search.replace(/^\?/, '').trim();
+      try {
+        window.history.replaceState(null, '', window.location.pathname + '#' + rawHash);
+      } catch (_) {}
+    }
     if (!rawHash) {
       renderFallbackScreen('');
       return;

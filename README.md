@@ -9,9 +9,9 @@ Your personal 2026 Cinema Wrapped across **US** (**AMC Theatres**, **Fandango**,
 
 ## Make your own in 1 step
 
-1. Open https://rohithraj.github.io/curtain-raiser/ and click **Copy prompt** (or copy the single line from [PROMPT.md](PROMPT.md)).
-2. Paste it into **Claude**, **ChatGPT**, **Gemini**, **Cursor**, or **Antigravity** and approve read-only Gmail access.
-3. Your assistant reads [RUN.md](RUN.md) and hands you a **1-tap personal link** (`https://rohithraj.github.io/curtain-raiser/view/#...`) that opens the exact official Curtain Raiser 2026 app directly in your browser — automatically adapting currency (`$` / `Rs. `), seat layout, and city theatre map for US or India bookings.
+1. Open https://rohithraj.github.io/curtain-raiser/ and click **Copy prompt** (or copy from [PROMPT.md](PROMPT.md)).
+2. Paste it into **Claude**, **ChatGPT**, or **Gemini** and approve read-only Gmail access.
+3. The prompt is **100% self-contained** (never fails on blocked GitHub fetches!) and returns a **1-tap personal link** (`https://rohithraj.github.io/curtain-raiser/view/#...`) that opens the exact official Curtain Raiser 2026 app directly in your browser — automatically adapting currency (`$` / `Rs. `), seat layout, and city theatre map for US or India bookings.
 
 ## How it stays pixel-identical across Claude, ChatGPT, and Gemini
 
